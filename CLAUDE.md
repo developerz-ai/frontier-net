@@ -34,7 +34,7 @@ Defaults follow **fast → reliable → secure → private**. The order picks de
 | The embedded SDK never relays for others | relay code is in the SDK build |
 | A circuit uses only the relay list its genesis file names: its own, or one adopted by ID | a relay from any other list is used |
 | One proof-of-work standard, bound to its purpose; never the only way in for a person | a feature invents its own puzzle |
-| A report about a helper triggers a test, never a punishment | counting reports changes a helper's standing, or a report reveals a circuit |
+| A report about a helper triggers a test, never a punishment | counting reports changes a helper's standing, reports can be linked to each other, or a flooded helper is removed as if it had cheated |
 | Never block an unproven address | a faked sender gets someone else blocked |
 | Every promise sits next to its limit | a doc says "anonymous", "unblockable" or "DDoS-proof" |
 

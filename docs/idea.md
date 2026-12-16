@@ -135,7 +135,7 @@ frontier up --hide-ip                  # always through helpers: services don't 
 
 **One real server, many helpers: `--shield`.** The server's address stays hidden, as behind a CDN, but visitors who don't hide need only one helper. The helpers must belong to the service or to someone it trusts, because they see both sides; a volunteer from the list is never used. The software enforces it: a helper carries `shield` traffic only for services its operator has configured, listed relays refuse one-hop circuits, and clients refuse a shield helper that appears in a relay list they hold. For visitors it counts as level 1: a page reached in `fast` never loads anything through `shield`.
 
-**It works for any server**: websites, shops, APIs, mail, databases, chat, video, games. Think of Cloudflare, without the parts that need trust:
+**It works for any server**: websites, shops, APIs, mail, databases, chat, video, games. Think of Cloudflare, without the part that reads your traffic:
 
 | | Cloudflare-style service | `shield` helpers |
 |---|---|---|
@@ -143,7 +143,9 @@ frontier up --hide-ip                  # always through helpers: services don't 
 | Stops floods | ✅ huge capacity | As much as the helpers you use can carry |
 | Can read your traffic | Usually yes | **No**, it is encrypted end to end |
 | Filters bad requests (web firewall), caches dynamic pages | ✅ because it can read them | ❌ the server does that itself. [Caches](#-edge-cache-and-offline) serve public files |
-| Who can offer it | One company | Anyone: yourself, a friend, a hosting company that sells it |
+| Who can visit | Anyone with a browser | Only people with Frontier, or an app that includes it. Keeping a normal site beside it can give the address away |
+| Knows who visits, and where the server is | Yes | **Yes, the same.** Only the content is hidden from the helper |
+| Who can offer it | The company you signed up with | Anyone: yourself, a friend, a hosting company that sells it |
 | Switching | Change DNS, wait, trust the next one | Sign a new record. Use several providers at once |
 
 Selling shield capacity is an ordinary business: the service pays the provider directly, and Frontier takes no part in it.
@@ -464,7 +466,8 @@ A report button alone would be a weapon: attackers would report honest helpers u
 | What it did | Can it be shown? | What happens |
 |---|---|---|
 | Signed two contradicting statements | **Proof.** Anyone can check it | Removed at the next list |
-| Drops, delays or damages traffic, or lies about its speed | **Testable.** Witnesses send test traffic that looks like a normal user | Loses its role → probation → removed by the quorum, with a public reason and a right to appeal |
+| Is slow or unreachable | **Testable.** Separate measuring nodes send test traffic; witnesses only co-sign the results | Loses its role until tests pass again. Never removed for this: a flooded helper is a victim |
+| Damages traffic, or lies about its speed | Testable, same way | Probation, then removed by the quorum, with a public reason and a right to appeal |
 | Treats some services or countries worse | Testable, if tests come from many places | Same |
 | Quietly records who connects | **Cannot be seen from outside** | No report system helps. Protection comes from design: no helper sees enough, and operators are kept apart |
 
@@ -474,8 +477,9 @@ A report button alone would be a weapon: attackers would report honest helpers u
 
 | A cheater's move | Counter-move |
 |---|---|
-| Report rivals with a thousand fake identities | The number of reports counts for nothing. A reporter gains weight only when tests confirm its earlier reports |
-| Behave for testers, cheat others | Tests come through normal circuits, at random times, and can't be told apart |
+| Report rivals with a thousand fake identities | Neither the number of reports nor who sent them counts. A report carries no identity, can't be linked to another one, costs a small [proof-of-work](#proof-of-work-one-standard), and only moves a helper forward in the test queue |
+| Flood an honest helper, then report it, so that it fails the test | Being overloaded costs a role for a while, never the place in the list. Test times are random, and a report doesn't set them |
+| Behave for testers, cheat others | Middle and service-side helpers can't tell tests from normal circuits. **A first hop sees who is testing**, so it is tested from many ordinary addresses. One that cheats only chosen visitors can still pass; what limits it is the design, not the test |
 | Get caught, come back under a new key | New helpers start at the bottom. Starting over must always cost more than behaving |
 | Be good for a year, then strike | Trust falls much faster than it rises, and no operator ever carries more than a small share 🎯 |
 | Run many helpers that vouch for each other | Helpers never rate each other. Families and providers are kept apart |
@@ -677,11 +681,12 @@ Wherever a stranger can ask for something for free, the same puzzle puts a price
 | Tickets for a private ingress set | Always, small |
 | Reserving a name | Always, small |
 | Signing up as a helper in an open network | Once, larger |
+| Reporting a helper | Always, small |
 
 | Part of the standard | Choice |
 |---|---|
 | Puzzle | Leaning Equi-X, as used by Tor. Open: its code is LGPL-3.0, which doesn't fit a library built into closed apps, and its fast path needs to create code at run time, which iOS and our own sandbox forbid. See [open questions](#-open-questions) |
-| Tied to | Purpose, who is asked, and a fresh value: minutes for connections and tickets, a day for names and helper sign-up, so a Raspberry Pi can finish. Also the network ID when a service, registry or witness asks, never a helper, which must not learn it. Also the asker's proven address or key where there is one. Work for one thing can't be used for another or stored up. Through `fast` and `private` someone else can solve it: there it prices a request and identifies no one |
+| Tied to | Purpose, who is asked, and a fresh value: minutes for connections and tickets, a day for names and helper sign-up, so a Raspberry Pi can finish. Also the network ID when a service, registry or witness is the one asked, never when it is a helper, which must not learn it. Also the asker's proven address or key where there is one. Work for one thing can't be used for another or stored up. Through `fast` and `private` someone else can solve it: there it prices a request and identifies no one |
 | Effort | A bid: more work goes ahead in the queue. The price follows the load by itself |
 | Used once | A small sliding memory of recent solutions |
 | Order | After the address is proven, before any expensive step |

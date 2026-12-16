@@ -26,7 +26,7 @@ Frontier is an open-source overlay network: it runs over your normal connection 
 - **Invisible in apps.** Developers embed one library. Their users get the benefits without installing or learning anything.
 - **Any device.** One library for phones, computers, servers, routers, browsers and small gadgets.
 - **Light.** Designed to run on a Raspberry Pi, and to use every core of a big server with the same code.
-- **Shield any server.** Put helpers in front of a website, API or game server: attackers never see its address, and unlike a classic CDN the helpers can't read the traffic.
+- **Shield any server.** Put helpers in front of a website, API or game server: its address is not published, and unlike a classic CDN the helpers can't read the traffic. Visitors need Frontier or an app that includes it, and the helpers still see who connects.
 - **Lend a hand safely.** Helper nodes pass encrypted traffic inside the network, within caps you set, and never visit normal websites for others.
 - **Nobody owns it.** Any number of networks can exist and recognise each other, like e-mail or Mastodon servers, and your identity belongs to you and not to a server.
 - **Run your own network.** Same code, your names, your price, your rules, your payment method.
