@@ -27,6 +27,7 @@ Frontier is an open-source overlay network: it runs over your normal connection 
 - **Any device.** One library for phones, computers, servers, routers, browsers and small gadgets.
 - **Light.** Designed to run on a Raspberry Pi, and to use every core of a big server with the same code.
 - **Lend a hand safely.** Helper nodes pass encrypted traffic inside the network, within caps you set, and never visit normal websites for others.
+- **Nobody owns it.** Any number of networks can exist and recognise each other, like e-mail or Mastodon servers, and your identity belongs to you and not to a server.
 - **Run your own network.** Same code, your names, your price, your rules, your payment method.
 
 ## What it should feel like

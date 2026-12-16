@@ -19,6 +19,8 @@ Sources checked 2026-12, mostly through search summaries and abstracts. **Read t
 | **GNU Name System** | Encrypted, unlinkable name records | Names are not globally unique | One registry per network |
 | **Certificate Transparency** | Append-only logs, proofs, public audit | A log alone can show two faces | Witness co-signatures |
 | **Cloudflare** | Hide the origin, cache at the edge, drop junk early | One company sees and controls a lot | Edge roles anyone can run, encrypted chunks |
+| **Mastodon, Matrix, e-mail** | Many independent servers that work together, shared block lists | Identity tied to a server; big servers dominate; heavy history sync | Identity is a key; networks recognise each other and share no content |
+| **Nostr** | Your key is your identity, any relay will do | No readable unique names, no key recovery | Names and recovery keys |
 | **Reticulum / DTN** | Works over any link, store and forward | Niche tooling | Same objects online and offline |
 | **SCION** | The sender chooses the path | Needs ISPs to take part | Path choice in the overlay |
 

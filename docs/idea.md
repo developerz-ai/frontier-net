@@ -8,7 +8,7 @@ An open-source overlay network where names cannot be seized, services need no pu
 |---|---|
 | Why and for whom | [Problem](#-problem) · [Promises](#-what-we-promise-and-what-we-dont) |
 | How it works | [Modes](#-three-modes) · [A request, end to end](#-a-request-end-to-end) · [Wire](#-wire-and-transport) · [Crypto](#-cryptography) · [NAT and CGNAT](#-getting-through-nat-and-cgnat) · [Link styles and censorship](#-link-styles-plain-https-stealth) |
-| The network | [Relays](#-helper-nodes) · [Directory](#-finding-relays-and-services) · [Names](#-names-pay-once-own-forever) · [Forks](#-one-codebase-many-networks) |
+| The network | [Relays](#-helper-nodes) · [Directory](#-finding-relays-and-services) · [Names](#-names-pay-once-own-forever) · [Many networks](#-one-codebase-many-networks) · [Federation](#-nobody-owns-it-networks-of-networks) |
 | Scale and attacks | [DDoS](#-ddos) · [Scale](#-scale-the-arithmetic) · [Threat model](#-threat-model) |
 | Using it | [Hosting](#-hosting-and-using-it) · [Devices and split tunneling](#-devices-and-split-tunneling) · [Invisible in apps](#-invisible-inside-apps) · [Any device](#-any-device-one-library) · [Edge and offline](#-edge-cache-and-offline) |
 | Building it | [Engineering](engineering.md) · [Repo](#-planned-repo-layout) · [Roadmap](#-roadmap) · [Rejected](#-rejected-ideas) · [Open questions](#-open-questions) |
@@ -491,6 +491,47 @@ stateDiagram-v2
 - Only the two ends learn which network a circuit is for. Relays in the middle do not need to know.
 - Private networks for a family or a company are the same thing, with an invite list.
 
+## 🤝 Nobody owns it: networks of networks
+
+There is no "the" Frontier. Anyone can start a network, there can be any number, and they can join up, as e-mail servers, Mastodon servers and Matrix servers do.
+
+**Joining means recognising each other, never merging.** Two networks may both have a `forum`. Since every name carries its network, `forum.frontier.alt` and `forum.pirates.alt` live side by side and nobody loses theirs.
+
+| Step | What happens |
+|---|---|
+| 1. Agree | Each network signs a short *peer record*: the other's network ID, the label it goes by here, what is shared, until when |
+| 2. Use | Your client can open names of the other network without joining it first. It checks them against **that** network's own log and witnesses |
+| 3. Part | Either side ends it with public notice (30 days 🎯). Anyone who added the other network themselves keeps it |
+
+| Rule | Why |
+|---|---|
+| Recognition works in one direction at a time | A small network can recognise a big one without asking |
+| It is not passed on: A knows B and B knows C doesn't mean A knows C | One careless network can't bring in a hostile one |
+| A peer record vouches for an ID and a label, not for names or content | No network can create or change names in another |
+| A relay still signs up for each network itself | Joining networks doesn't volunteer anyone's machine |
+| The user has the last word: add, rename or block any network | A network's politics don't decide what you can reach |
+
+**What we learned from the others**
+
+| From | We take | We avoid |
+|---|---|---|
+| **E-mail** | Anyone can run a server and still reach everyone | A few giants deciding whose messages arrive |
+| **Mastodon (ActivityPub)** | Many communities with their own rules; the right to cut ties with a bad one | Identity tied to a server: when it closes, you start again. Here your key and name outlive every server |
+| **Matrix** | Conversations copied to every participating server, so none can end them; shared, optional block lists | Copying and reconciling everyone's history, which is heavy. We share names and IDs, not content |
+| **Nostr** | Your key is you; use any relay | No readable unique names, and lost keys with no way back |
+| **IPFS, web3** | Content by hash; names as keys | Needing a coin to take part |
+
+**Apps on top.** Mastodon, Matrix or Nostr servers could run as Frontier services: no public IP, and a name nobody can take from them. They expect normal domains and certificates, so each needs testing first.
+
+**What "nobody owns it" means, honestly**
+
+| Part | Who has power | What limits it |
+|---|---|---|
+| Code | Today: this project's maintainers | Apache-2.0: copy it and go your own way |
+| Protocol | Whoever writes `spec/` | Public decisions, and two independent implementations before anything is final. Goal: a neutral foundation once other networks exist |
+| One network | Its registry owner and witnesses | Can refuse sales and peers. Can't delete names, read traffic or stop you from using another network |
+| The main network | Its founders, at the start | It has no special rights in the code beyond being the built-in default, and a fork can change that line |
+
 ## 🛡 DDoS
 
 Principle: **an unproven packet costs us almost nothing, and an attacker something.**
@@ -823,7 +864,7 @@ A phase ends when its check passes, not on a date.
 | **0. Paper** | Spec, threat model, simulator, QUIC spike, name and label check | Two people can implement the handshake from `spec/` alone and interoperate; an external cryptographer has reviewed the cell format and cipher IDs |
 | **1. Link** | Suite 1 (hybrid, post-quantum), `direct` mode, NAT traversal, `libfrontier` on an I/O-free core | Two home machines connect; the core also builds for iOS, Android, WebAssembly and one microcontroller; every parser fuzzed for 72 h without a crash |
 | **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
-| **3. Names** | Transparency log, recovery keys, `frontier name buy`, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
+| **3. Names** | Transparency log, recovery keys, `frontier name buy`, peer records between networks, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
 | **4. Reach** | **Share links through public gateways**, browser extension with the badge, first tricks (`webrtc`, `cdn`, reshaping), bridges, invitations, device apps with split tunneling, embeddable SDKs | Connects from networks that block UDP and unknown protocols. A leak test finds zero packets outside the tunnel for a locked app |
 | **5. Private** | Six-hop mode, guards, vanguards, padding | External crypto review published, findings fixed |
 | **6. Scale** | XDP, caches, shuffle sharding, multipath | Simulated 100,000 relays; one relay sustains 10 Gb/s |
@@ -861,3 +902,4 @@ Each gets a decision record in `docs/decisions/` before the phase that needs it.
 | 7 | Lifetime names and squatting | Rules go in the genesis file, since sales can't be undone: auction for names up to 4 characters, reserved list, price rising with volume per buyer | Phase 3 |
 | 8 | Padding: how much is worth it, in `fast` too? | Measure in `sim/` against published attacks | Phase 2 for `fast`, 5 for `private` |
 | 9 | Let people send normal web traffic through **their own** server, as a personal VPN? | Separate program, own devices only, never part of `frontierd`. It must not blur the no-exit promise | Phase 4 |
+| 10 | How do networks recognise each other, and who looks after the protocol later? | Signed one-way peer records, not passed on; a foundation once there are independent networks | Phase 3; the genesis file must leave room for it in phase 0 |

@@ -49,6 +49,7 @@ One word per thing, in docs, code and UI.
 | suite | One numbered, complete crypto set | cipher list |
 | witness | Independent co-signer of the name log and relay list | validator, miner |
 | registry | The one seller of names in a network | registrar |
+| peer record | One network's signed recognition of another | merge, bridge |
 | genesis file | Signed definition of a network | config |
 
 Programs: `frontierd` daemon · `frontier` CLI · `libfrontier` C ABI · `frontier0` interface · names `<name>.<network>.alt`.
