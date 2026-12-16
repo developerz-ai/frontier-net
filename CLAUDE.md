@@ -30,6 +30,7 @@ Defaults follow **fast → reliable → secure → private**. The order picks de
 | Payments stay in registry adapters | a relay or client links payment code |
 | Log a name after payment *settles*, not after N confirmations | a reversed payment leaves a permanent name |
 | The core does no I/O: no sockets, threads or clock. Platforms are adapters | `core/` includes an OS header |
+| Each network sets who may be a helper: open, invite, approval, fee, closed | a fee or an invitation buys a better position in circuits |
 | The embedded SDK never relays for others | relay code is in the SDK build |
 | Every promise sits next to its limit | a doc says "anonymous", "unblockable" or "DDoS-proof" |
 
@@ -44,7 +45,7 @@ One word per thing, in docs, code and UI.
 | bridge | Unlisted helper for censored users | |
 | service | Something hosted, reached by name or key | hidden server |
 | mode | The path: `direct` `fast` `private` `mix` | tier |
-| level | 1–4: the minimum a visitor or service asks for. The stricter side picks the mode | mode |
+| level | 1–4: the minimum a network, service or visitor asks for. The strictest picks the mode | mode |
 | link style | How a connection looks from outside: `plain`, `https`, `stealth` | mode |
 | suite | One numbered, complete crypto set | cipher list |
 | witness | Independent co-signer of the name log and relay list | validator, miner |
