@@ -11,7 +11,7 @@
 ## Steps
 1. Skeleton with one trivial test. → verify: `bin/check` passes on a fresh Ubuntu and in CI.
 2. The same echo program on ngtcp2 and picoquic. → verify: both print the result of every row below.
-3. `/decide` question 1. → verify: `docs/decisions/003-quic-library.md` is accepted.
+3. `/decide` question 1. → verify: a record `quic-library` in `docs/decisions/` is accepted.
 4. Add the commands to `CLAUDE.md`, which now says there are none. → verify: each one runs as written.
 
 | Question for each library | Measured by |

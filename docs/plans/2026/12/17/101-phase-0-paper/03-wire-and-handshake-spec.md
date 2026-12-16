@@ -7,6 +7,8 @@
 - `spec/identity.md`: node ID, key encoding, suite numbers
 - `spec/handshake.md`: messages, transcript, key schedule, retry cookie, errors
 - `spec/link.md`: packet framing, counters, rekeying, closing
+- `spec/genesis.md`: genesis file, limits, what may change, peer records, family number
+- `spec/pow.md`: the one proof-of-work standard
 - `spec/vectors/*.json`: inputs and exact expected bytes
 - `tools/vectors/`: the generator, using libsodium and OpenSSL
 
@@ -16,7 +18,7 @@
 3. State rules: loss, reordering, duplicates, replay, restart, clock error. → verify: a table covers every state × every event.
 4. Who learns what. → verify: the `threat-check` skill returns `holds`.
 5. Vectors: 3 valid handshakes, 1 retry, 10 broken ones (cut short, changed suite list, wrong key, replay, oversized). → verify: the generator gives identical files twice from one seed.
-6. `decision-reviewer` attacks the whole draft. → verify: `accept`, record `004-suite-1-handshake.md`.
+6. `decision-reviewer` attacks the whole draft. → verify: `accept`, record `suite-1-handshake`.
 
 ## Limits to prove in the text
 | Limit | Check |

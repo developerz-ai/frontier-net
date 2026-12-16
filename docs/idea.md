@@ -7,7 +7,7 @@ An open-source overlay network where names cannot be seized, services need no pu
 | Jump to | |
 |---|---|
 | Why and for whom | [Problem](#-problem) · [Promises](#-what-we-promise-and-what-we-dont) |
-| How it works | [Modes](#-three-modes) · [A request, end to end](#-a-request-end-to-end) · [Wire](#-wire-and-transport) · [Crypto](#-cryptography) · [NAT and CGNAT](#-getting-through-nat-and-cgnat) · [Link styles and censorship](#-link-styles-plain-https-stealth) |
+| How it works | [Modes](#-modes) · [A request, end to end](#-a-request-end-to-end) · [Wire](#-wire-and-transport) · [Crypto](#-cryptography) · [NAT and CGNAT](#-getting-through-nat-and-cgnat) · [Link styles and censorship](#-link-styles-plain-https-stealth) |
 | The network | [Relays](#-helper-nodes) · [Directory](#-finding-relays-and-services) · [Names](#-names-pay-once-own-forever) · [Many networks](#-one-codebase-many-networks) · [Federation](#-nobody-owns-it-networks-of-networks) |
 | Scale and attacks | [DDoS](#-ddos) · [Scale](#-scale-the-arithmetic) · [Threat model](#-threat-model) |
 | Using it | [Hosting](#-hosting-and-using-it) · [Devices and split tunneling](#-devices-and-split-tunneling) · [Invisible in apps](#-invisible-inside-apps) · [Any device](#-any-device-one-library) · [Edge and offline](#-edge-cache-and-offline) |
@@ -52,24 +52,26 @@ Priority order for defaults: **fast → reliable → secure → private**. The o
 
 **The client always shows which mode a connection uses and what that mode hides.** Apps that embed Frontier get the same facts from the SDK.
 
-## 🧅 Three modes
+## 🧅 Modes
 
 Strong anonymity, low latency, low bandwidth overhead: an anonymity system gets two (the anonymity trilemma, [prior-art](prior-art.md#-anonymity)). So Frontier has modes, not one compromise.
 
 | Mode | Path | Hides | Does not hide | Relay bytes per payload byte | For |
 |---|---|---|---|---|---|
 | `direct` | Hole-punched peer to peer; relay only if punching fails | Content | Your IP from the peer | 0, or 1 when relayed | Games, calls, file sync, your own machines |
+| `shield` | Client → **the service's own helper** → service | The service's IP from visitors | Your IP: the service's helper sees both sides | 1 | Game servers, shops, APIs that need protection and low delay |
 | `fast` | Client → **A** → **B** → service | Client IP from service, service IP from client, content from both helpers | The link, if A and B collude or one party watches both. A also learns which services B hosts | 2 for bulk, more for tiny packets, +1 through a bridge | Web, APIs, shops, streaming |
 | `private` | 3 client hops + 3 service hops, meeting at a rendezvous relay | Both ends from each other and from any single relay | End-to-end timing correlation by a global observer | 6 | Whistleblowing, sensitive hosting |
 | `mix` (later, research) | Fixed-size packets, random delays, cover traffic | Much more of the timing | Nothing is free: seconds of delay | High | Messages, mail, name registration |
 
 ### Who picks the mode: public by choice, hidden by choice
 
-Most services are not secret and most visitors don't mind being seen, just as on today's web. They should not pay for hops they don't need. So each side sets a minimum, and **the connection uses the stricter of the two**. A service asks for `direct` (`--public`), `fast` (default) or `private`. A visitor asks for `direct` (normal, the default in the device app and CLI), `fast` (hide my IP) or `private`. The SDK has no default: a developer must name one.
+Most services are not secret and most visitors don't mind being seen, just as on today's web. They should not pay for hops they don't need. So each side sets a minimum, and **the connection uses the stricter of the two**. A service asks for `direct` (`--public`), `shield` (`--shield`), `fast` (default) or `private`, from weakest to strictest. A visitor asks for `direct` (normal, the default in the device app and CLI), `fast` (hide my IP) or `private`. The SDK has no default: a developer must name one.
 
 | | Visitor: **normal** (default) | Visitor: **hide my IP** | Visitor: **private** |
 |---|---|---|---|
 | Service: **public** | `direct`, no helpers: the fastest path there is | `fast`, through two helpers | `private` |
+| Service: **shielded** (`--shield`) | `shield`, one helper | `fast` | `private` |
 | Service: **hidden** (default for `frontier serve`) | `fast` | `fast` | `private` |
 | Service: **private** | `private` | `private` | `private` |
 
@@ -92,16 +94,16 @@ Example: games on 1, browser on 2, one sensitive app on 3. How the connection *l
 | Forum, clinic, support group | 2: visitors must hide their IP, so the host never holds a list of them |
 | Newsroom drop box | 3 |
 
-**A network can set a minimum too,** in its genesis file. The strictest of the three wins: network, service, visitor.
+**A network can set a minimum too,** within the limits of its genesis file. The strictest of the three wins: network, service, visitor.
 
 | Network | Minimum | Effect |
 |---|---|---|
 | Main network, games, shops | 1 | Everyone chooses for themselves |
-| Community in a censored country | 2 | `--public` doesn't exist there; nobody can expose themselves by mistake |
-| Network for journalists and sources | 3 | Everything takes six hops. Needs about three times the helper capacity of level 2 |
+| Community in a censored country | 2 | `--public` doesn't exist there, and no member connects `direct` anywhere unless they allowed it for that network themselves |
+| Network for journalists and sources | 3 | Everything takes six hops. Needs about three times the helper capacity of level 2, and a large, independent helper list: with a small one it hides less than level 3 on the main network |
 
-- Raising the minimum is immediate for new connections. Lowering it is announced 30 days ahead 🎯, and each client asks its user before accepting.
-- Visitors coming from another network follow the minimum of the network they visit.
+- Raising the minimum is immediate for new connections. Lowering it follows the [rules for loosening](#-one-codebase-many-networks).
+- **The minimum follows its members.** It covers the network's own services and is also the floor for its members' clients everywhere. Otherwise a link to a public service elsewhere would reveal who belongs to it. A member may lower it for one other named network, after a warning. A visit uses the stricter of the home and the visited network.
 
 If your level is lower, the client raises it for that service and says so. If it can't reach the required level, it doesn't connect.
 
@@ -109,7 +111,7 @@ If your level is lower, the client raises it for that service and says so. If it
 
 | Badge | Means |
 |---|---|
-| ⚡ **Direct** | Encrypted. This service sees your IP |
+| ⚡ **Direct** | Encrypted. This service can see your IP (also used for `shield`, where its helper sees it) |
 | 🛡 **IP hidden** | Encrypted, through helpers. The service doesn't see your IP |
 | 🧅 **Private** | Encrypted, six hops |
 | ⚠️ **Outside Frontier** | A normal website or a fallback. None of the above applies |
@@ -127,8 +129,21 @@ If your level is lower, the client raises it for that service and says so. If it
 ```bash
 frontier serve 3000                    # hidden
 frontier serve 25565 --public          # game server: direct, lowest delay
+frontier serve 25565 --shield eu,us    # address hidden behind your own helpers in two regions
 frontier up --hide-ip                  # always through helpers: services don't get my address
 ```
+
+**One real server, many helpers: `--shield`.** The server's address stays hidden, as behind a CDN, but visitors who don't hide need only one helper. The helpers must belong to the service or to someone it trusts, because they see both sides; a volunteer from the list is never used. For visitors it counts as level 1: a page reached in `fast` never loads anything through `shield`.
+
+| A multiplayer game | How |
+|---|---|
+| Players notice nothing | `libfrontier` is inside the game: no VPN prompt, no account, no install, and players' machines never relay |
+| One helper is attacked | Sessions are keyed end to end with the server, so players move to another helper without logging in again |
+| Low delay | Helpers stand in a few regions; the game measures and keeps the best. Positions go as datagrams that are never sent twice |
+| Private matches | The server accepts only listed player keys, or the group runs its own closed network |
+| Anti-cheat and bans | By key, not by IP. Keys are free, so serious games tie them to an account |
+
+Limits: one more hop is never faster than a good direct route. If the real address leaks once, attackers go around the helpers and the server needs a new one. Serious games rent helpers with real capacity.
 
 **For games, calls and trading, every millisecond counts.** On `direct`:
 
@@ -148,7 +163,7 @@ Rules that make the modes honest:
 - **The client picks A, the service picks B.** In `fast`, B knows the service's real IP, because the service connects to it. B is the service's own choice, like a CDN. If that is unacceptable, use `private`.
 - **B should be shared by many services.** If B serves one name, then A, which sees B, knows what you are visiting. Even a shared B narrows it down, and sizes and timing narrow it further. A dedicated ingress gives this privacy up: the descriptor says so and the client shows it.
 - **A service sets its minimum mode, and so does the visitor.** Either may go stronger, never weaker. No silent fallback: if `private` cannot connect, it fails.
-- **Every circuit uses the shared relay pool**, whichever network it belongs to. Splitting the pool splits the crowd people hide in.
+- **A circuit takes its relays only from the list signed by its own network's witnesses.** A relay may be on many lists; that is how networks share a pool and a crowd to hide in. A genesis file either sets a helper policy or adopts another network's list by ID, and then has no policy of its own. Age, measurements and roles count per list: nothing earned in one network counts in another. A visit to a recognised network uses that network's list for the whole circuit. A service's own ingress helpers and bridges stay outside the policy, and are never a visitor's A or a middle hop.
 - **Separate identities, separate circuits.** Streams are isolated per app and per destination, so two accounts never share a path by accident.
 - **Sticky first hops in every mode.** `fast` keeps two A helpers for months, picked from relays with a track record; latency only ranks those two. `private` adds layered middle hops (vanguards). Choosing new first hops often guarantees picking a bad one eventually.
 
@@ -361,11 +376,11 @@ The client picks the name per bridge from a tested list, never one name for all:
 
 | You have | What happens |
 |---|---|
-| An invitation: helper address + helper key + network ID | Safe even if that helper is hostile. The genesis file must match the ID, and the lists must carry the witnesses' signatures |
-| Only a helper's address | It works, but the first contact is on trust: the client shows the network's ID and name and asks you to compare it with the person who sent you |
+| An invitation: helper address + helper identity (32 bytes) + network ID | Safe even if that helper is hostile. The client fetches the helper's full key and checks it against the identity. The genesis file must match the ID, and the lists must carry the witnesses' signatures |
+| Only a helper's address | Refused, on purpose. Helpers stay silent to callers who don't know their key, and without the ID anyone on the way could answer as a different network. Ask for the full link |
 | Nothing | The main network's ID and some first helpers are built in |
 
-A hostile first helper can refuse to answer, or hand over a list up to a day old. It cannot invent a network that matches your ID. Clients ask a second helper from the list right away, and keep a set of known helpers for next time. A helper only answers for networks that it has opted into.
+A hostile first helper can refuse to answer, or hand over a list up to a day old. Newcomers accept nothing older; the 7-day allowance is only for clients that held a newer list before. It cannot invent a network that matches your ID. Clients ask a second helper from the list right away, and keep a set of known helpers for next time. A helper only answers for networks that it has opted into.
 
 **Getting that first helper's address** is the easiest thing to block, so there are many ways: seed list, DNS-over-HTTPS, invitation link or QR code, nearby devices over LAN or Bluetooth, a file on a USB stick. Local discovery is off on untrusted networks, because announcing Frontier on café Wi-Fi is itself a leak.
 
@@ -379,7 +394,7 @@ A helper moves encrypted cells between Frontier nodes. Nothing else.
 | Hard caps | Mbps, GB per day, connections, CPU. Enforced before any work is done |
 | You cannot read what you carry | Layered encryption |
 | You store no one's content | Caching is a separate role that you must turn on |
-| You choose which networks may list you | A relay appears in a network's list only with its own signature for that network. This controls who can find you, not what a circuit carries: a middle relay cannot tell networks apart, by design |
+| You choose which networks may list you | A relay appears in a network's list only with its own signature for that network. This controls who can find you, not what a circuit carries: a relay on several lists cannot tell which network a circuit is for, a relay on one list can |
 
 **Honest limits.** Operators of Tor middle relays report banks and shops blocking their home IP, just for being on the public list. So the **default for a home connection is an unlisted bridge**; publicly listed relays are for servers.
 
@@ -399,25 +414,26 @@ A helper moves encrypted cells between Frontier nodes. Nothing else.
 | New relays earn roles with age; guard is the last one | An attack becomes slow and expensive |
 | Statistical checks for relays that appear and change together | Finds families that don't declare themselves |
 
-**Who may become a helper?** Helpers are the backbone: without them there is no hidden service, no way around a bad NAT and no level 2 or 3. So who gets in matters. Each network decides and writes its policy in the genesis file. Policies can be combined, for example "invite, or pay".
+**Who may become a helper?** Helpers are the backbone: without them there is no hidden service, no way around a bad NAT and no level 2 or 3. So who gets in matters, and each network decides. Policies can be combined as "any of these", for example "invite, or pay".
 
 | Policy | How a helper gets in | Fits | Weak spot |
 |---|---|---|---|
-| **Open** (main network) | Signs up with its key, free | Public networks | Anyone includes attackers, so trust is earned slowly |
-| **Invite** | A current helper or the owner signs an invitation, limited in number and time | Communities | One careless member lets in a group |
+| **Open** (main network) | Signs up with its key and a [proof-of-work](#proof-of-work-one-standard), free | Public networks | Anyone includes attackers, so trust is earned slowly |
+| **Invite** | A trusted helper or the owner signs an invitation, limited in number and time | Communities | One careless member lets in a group |
 | **Approval** | Applies, and the owner says yes or no | Clubs, companies | Slow, and the owner knows every operator |
-| **Fee** | Pays once, through the same payment adapters as names | Commercial networks, spam control | Keeps out pranksters, not a rich attacker. It also keeps out volunteers |
+| **Fee** | Pays once per key, and is listed after the payment **settles**, as with names. The relay only shows the registry's invoice and contains no payment code | Commercial networks, spam control | Keeps out pranksters, not a rich attacker. It also keeps out volunteers. A card payment tells the owner, and anyone who can compel the owner, who runs each helper |
 | **Closed** | Only keys the owner has listed | Family, company | Few helpers, all known to one person |
 
 | Rule for every policy | Why |
 |---|---|
 | Getting in is only the start. New helpers are still measured, earn roles with age, and are kept apart by operator and provider | Paying or knowing someone proves nothing about intent |
 | A fee buys entry, never a better position | Otherwise an attacker buys the first hop |
-| Helpers invited by the same member count as related, and never share a circuit | An invitation chain can be one person |
-| A member whose guests misbehave loses the right to invite | Makes people careful |
+| A helper, the one that invited it, and helpers sharing an inviter up to two steps back are one family and never share a circuit. Invitations signed by the owner start separate families. Only a helper with the guard role may invite | An invitation chain can be one person, and must be slow to build |
+| Witnesses turn invitations into a family number. The list never says who invited whom | In a dangerous place, the invitation graph is a list of suspects |
+| When witnesses remove a guest, the inviter's invitations pause for 90 days 🎯, and end at the third | Makes people careful, without letting one planted guest silence an inviter |
 | Unlike names, helpers **can** be removed, by the witness quorum and with a public reason | A bad helper is a danger to others |
 | The policy decides who is *listed* in this network. A helper may serve several networks with different policies | Same opt-in signature as always |
-| A change of policy is announced 30 days ahead 🎯 and doesn't throw out existing helpers | No surprise for people who lend machines |
+| Loosening the policy takes 30 days 🎯 and can be [vetoed](#-one-codebase-many-networks). Tightening it doesn't throw out existing helpers | A stolen owner key can't open the door overnight, and people who lend machines get no surprise |
 
 ```bash
 frontier relay --join frontier                      # open
@@ -520,14 +536,15 @@ stateDiagram-v2
 | Each network owns | Everyone shares |
 |---|---|
 | Its [minimum level](#who-picks-the-mode-public-by-choice-hidden-by-choice), name registry, price and payment method | The wire protocol and the code |
-| Its [rules for helpers](#-helper-nodes), minimum crypto suite, witnesses | The relay pool, for relays that opt in |
+| Its [rules for helpers](#-helper-nodes), minimum crypto suite, witnesses | Relays that sign up for several networks |
 | Its name: `alice.pirates.alt` | SDKs, tools, transports |
 
-- A network is one signed **genesis file**: ID, registry key, witnesses, suites, rules. Its hash *is* the network ID.
+- A network is one signed **genesis file**: registry key, recovery key, witnesses, suites, and the **limits** of its rules. Its hash *is* the network ID, so it never changes.
+- **What can change** lives in the witnessed relay list: the current helper policy, the current minimum level, the minimum version. They can only move inside the limits. Tightening is immediate. Loosening takes 30 days 🎯 from the witnessed date, can be vetoed with the network's recovery key, and each client asks its user once.
 - **Labels can collide, IDs cannot.** Nobody hands out labels under `.alt`, so the first network you join claims its label on your device, and a second one with the same label needs a nickname. The main network's ID is built in; any other is joined by file or hash, never by label alone.
 - Each network's witnesses sign that network's relay list.
 - The network ID is mixed into each handshake. Traffic for one network cannot be replayed into another.
-- Only the two ends learn which network a circuit is for. Relays in the middle do not need to know.
+- Only the two ends learn which network a circuit is for. A relay that serves several networks can't tell which one a circuit is for.
 - Private networks for a family or a company are the same thing, with an invite list.
 
 ## 🤝 Nobody owns it: networks of networks
@@ -538,13 +555,14 @@ There is no "the" Frontier. Anyone can start a network, there can be any number,
 
 | Step | What happens |
 |---|---|
-| 1. Agree | Each network signs a short *peer record*: the other's network ID, the label it goes by here, what is shared, until when |
-| 2. Use | Your client can open names of the other network without joining it first. It checks them against **that** network's own log and witnesses |
-| 3. Part | Either side ends it with public notice (30 days 🎯). Anyone who added the other network themselves keeps it |
+| 1. Recognise | A network signs a short *peer record* into its witnessed log: the other's network ID, the label it goes by here, until when. It takes effect 30 days 🎯 after the witnessed date. **A label bound to one ID is never bound to another by the same network**: first entry wins, as with names |
+| 2. Use | Your client can open names of the other network without joining it first. It checks them against **that** network's own log and witnesses, and remembers which ID the label meant |
+| 3. Part | The network that signed ends it with public notice (30 days 🎯). The label stays retired. Anyone who added the other network themselves keeps it |
 
 | Rule | Why |
 |---|---|
-| Recognition works in one direction at a time | A small network can recognise a big one without asking |
+| Recognition works in one direction at a time. Joining up is two networks each doing it | A small network can recognise a big one without asking |
+| A label that suddenly means another ID is treated as a collision and needs a nickname | A stolen owner key can't redirect every link to a network |
 | It is not passed on: A knows B and B knows C doesn't mean A knows C | One careless network can't bring in a hostile one |
 | A peer record vouches for an ID and a label, not for names or content | No network can create or change names in another |
 | A relay still signs up for each network itself | Joining networks doesn't volunteer anyone's machine |
@@ -580,11 +598,52 @@ Principle: **an unproven packet costs us almost nothing, and an attacker somethi
 | First packet | Short keyed check that requires knowing the relay's key, run in XDP on large relays. Failure means silence. In `https` the check hides in a field that TLS fills with random bytes anyway |
 | Handshake | Stateless cookie first. No memory and no post-quantum maths until the address is proven |
 | Circuit | Token buckets per peer and per circuit; fair queueing; load shedding, unproven traffic first |
-| Service under attack | Proof-of-work that rises with load (Tor's Equi-X approach), or tickets for known users who skip the queue |
+| Service under attack | [Proof-of-work](#proof-of-work-one-standard) that rises with load, or tickets for known users who skip the queue |
 | Ingress | Everyone gets a public set of ingress helpers, which we expect to lose under attack. **Clients with a ticket** (proof-of-work, payment or an account) get a small private set derived from that ticket (shuffle sharding). Without the ticket, free identities would reveal every ingress in minutes |
 | Helpers | At least 3 ingress helpers per service, in different networks. A flooded helper drops the attacked service first |
 | Origin | Hidden service: no public address, it dials out. **Public service: the ingress rows above don't apply.** It needs its own capacity, or goes hidden while under attack; its old address stays known, so it needs a new one, and coming back within 30 days takes the recovery key |
 | Static content | Served by caches; the origin never sees the load |
+
+### Spotting and stopping an attack on a helper
+
+On Linux the first two steps run in the kernel through XDP, at the network card's driver: checked programs, no kernel module. Elsewhere the same rules run in normal code, more slowly.
+
+| Step | When | What |
+|---|---|---|
+| 1. Drop | Every packet | No valid key check, no further work |
+| 2. Limit | Every packet | Rate per proven sender and per service, in fixed memory |
+| 3. Notice | Within 1 s 🎯 | `frontierd` compares with the usual: new handshakes, failed checks, one service far above its normal |
+| 4. React | At once, by itself | Tighter limits, [proof-of-work](#proof-of-work-one-standard) for newcomers, the attacked service's new traffic dropped first. Running sessions go on |
+| 5. Relax | Minutes | Every block ends by itself; the operator sees what happened and why |
+
+| Rule | Why |
+|---|---|
+| Never block an address that isn't proven | Senders can be faked. Attackers would make us block innocent people |
+| Blocks by IP are short; longer ones go by key or ticket | Behind CGNAT, hundreds of homes share one address |
+| A service can tell its own helper "drop this visitor" | Only the service recognises abuse of the game or shop itself |
+| A helper never acts on such a request for another service | Otherwise blocking becomes a weapon |
+
+### Proof of work: one standard
+
+Wherever a stranger can ask for something for free, the same puzzle puts a price on it. One format, one implementation, one review: `spec/pow.md`.
+
+| Used for | When |
+|---|---|
+| New connections to a helper or service | Only under load; normally zero |
+| Tickets for a private ingress set | Always, small |
+| Reserving a name | Always, small |
+| Signing up as a helper in an open network | Once, larger |
+
+| Part of the standard | Choice |
+|---|---|
+| Puzzle | Equi-X, as used by Tor: made for ordinary processors, quick to check |
+| Tied to | Purpose, network ID, who asks, who is asked, and a fresh value that changes every few minutes. Work for one thing can't be used for another, sold on or stored up |
+| Effort | A bid: more work goes ahead in the queue. The price follows the load by itself |
+| Used once | A small sliding memory of recent solutions |
+| Order | After the address is proven, before any expensive step |
+| Ceiling | About 5 s on a cheap phone 🎯. Above that, the service uses tickets or accounts |
+
+**Limits.** A botnet computes for free on other people's machines, and a phone pays more in time and battery than a server. So it slows attackers down, never decides alone, and has an alternative (ticket, account, invitation) wherever a person could get stuck. It creates no coins and secures no ledger.
 
 **What this cannot do.** The public record is 31.4 Tb/s (2025). Nobody's protocol saves a 1 Gb/s server from that: packets fill the cable before any code runs. Frontier makes the target hard to find, cheap to replace and spread out. Absorbing a flood still takes real capacity. And **an attack on a service is an attack on its helpers**, including the neighbours they host.
 
@@ -628,6 +687,8 @@ Specs are estimates until we benchmark.
 | Hosting provider is found and pressured | ❌ the IP is in a public record | ⚠️ every B it used knows the IP | ✅ |
 | Malware on your device, or logging in with your real name | ❌ | ❌ | ❌ |
 
+`shield` is `direct` for the visitor (the service can learn your IP) and `fast` for the service's address, except that its own helper knows it.
+
 **C++ is part of the threat model.** It parses hostile input from strangers. The price of choosing it:
 
 | Control | Detail |
@@ -653,7 +714,7 @@ sudo apt install frontier     # after adding our signed repository
 frontier up                   # joins the main network; starts again at boot
 ```
 
-**2. Pick another network, if you want one.** A link or QR code carries one helper's address and the network ID. That is all it takes: any helper can bring you in, and the ID stops a fake network from posing as the real one.
+**2. Pick another network, if you want one.** A link or QR code carries one helper's address, its identity and the network ID. That is all it takes: any helper can bring you in, and the ID stops a fake network from posing as the real one.
 
 ```bash
 frontier join frontier://pirates/...   # shows name, price and rules, then asks
@@ -734,7 +795,7 @@ This solves *reaching* `.alt` in any program. Browsers still need the steps belo
 | Gateway | How you join | Who can see what |
 |---|---|---|
 | **Home box** (router, NAS, Raspberry Pi) | Join its Wi-Fi. Phones, TVs and consoles in the house can open `.alt` names | Its owner can see which services you open, and any content the app doesn't encrypt itself |
-| **Your own box, from anywhere** | Scan a QR code with the standard WireGuard app. Only `.alt` traffic is sent to your box. Works before we have a phone app | Same as the home box: use your own or a trusted person's |
+| **Your own box, from anywhere** | Scan a QR code with the standard WireGuard app; it carries a preshared key per device. Only traffic to `.alt` addresses goes to your box, **and so does every name lookup the phone makes while the tunnel is on**. Always level 2 or higher. With the tunnel off, a `.alt` link leaks to the normal DNS. Works before we have a phone app | Its owner sees every site name the phone looks up, the services you open and unencrypted content. Phone to box is WireGuard, not our hybrid handshake: against a future quantum computer it is safe only while the QR code stays secret |
 | **Public web gateway**, `forum.gateway.example` | A normal link in any browser. Good for showing a site to someone new | Its operator can see **everything**, including passwords, and your IP |
 
 - A gateway lets people *into* Frontier. It is not an exit: nobody reaches normal websites through it.
@@ -840,7 +901,7 @@ The best outcome: **people use Frontier without knowing it exists.** An app link
 | An embedded client **never relays** for others | The relay code is not in the SDK build |
 | It uses no one's data plan or battery beyond the app's own traffic | Same |
 | The app can ask which mode is active and what it hides, and must not claim more | SDK API and licence-neutral guidelines |
-| `direct` shows your IP to the other side, so an app never uses it silently | The developer must choose it in code; in the device app it is the visitor's setting |
+| `direct` and `shield` show your IP to the other side, so an app never uses it silently | The developer must choose it in code; in the device app it is the visitor's setting |
 | Every app has its own identity | No shared ID that could link a person across apps |
 | No other program can borrow that identity | The SDK opens no local port; it plugs into the HTTP client inside the app. Where a socket is unavoidable it needs a random password per launch |
 
@@ -902,10 +963,10 @@ A phase ends when its check passes, not on a date.
 |---|---|---|
 | **0. Paper** | Spec, threat model, simulator, QUIC spike, name and label check | Two people can implement the handshake from `spec/` alone and interoperate; an external cryptographer has reviewed the cell format and cipher IDs |
 | **1. Link** | Suite 1 (hybrid, post-quantum), `direct` mode, NAT traversal, `libfrontier` on an I/O-free core | Two home machines connect; the core also builds for iOS, Android, WebAssembly and one microcontroller; every parser fuzzed for 72 h without a crash |
-| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, helper policies open, invite, approval and closed, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
+| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `shield` mode, helper policies open, invite, approval and closed, network minimum level (1–2), attack detection, standard proof-of-work, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
 | **3. Names** | Transparency log, recovery keys, `frontier name buy`, peer records between networks, fee policy for helpers, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
 | **4. Reach** | **Share links through public gateways**, browser extension with the badge, first tricks (`webrtc`, `cdn`, reshaping), bridges, invitations, device apps with split tunneling, embeddable SDKs | Connects from networks that block UDP and unknown protocols. A leak test finds zero packets outside the tunnel for a locked app |
-| **5. Private** | Six-hop mode, guards, vanguards, padding | External crypto review published, findings fixed |
+| **5. Private** | Six-hop mode, network minimum level 3, guards, vanguards, padding | External crypto review published, findings fixed |
 | **6. Scale** | XDP, caches, shuffle sharding, multipath | Simulated 100,000 relays; one relay sustains 10 Gb/s |
 
 Until phase 5 is done, the README and the client say plainly: **not for situations where being identified is dangerous.**
