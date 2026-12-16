@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="docs/idea.md">blueprint</a> ·
+  <a href="docs/engineering.md">engineering</a> ·
   <a href="docs/prior-art.md">prior art</a> ·
   <a href="docs/idea.md#-roadmap">roadmap</a> ·
   <a href="docs/idea.md#-open-questions">open questions</a> ·
@@ -20,10 +21,11 @@ Frontier is an open-source overlay network: it runs over your normal connection 
 - **Host from anywhere.** Put a site, game server or API online from a laptop behind a home router or a carrier's CGNAT. No public IP, no open port, no certificate, no CDN account.
 - **Fast, or disguised.** The fastest link is the default. One switch makes it look like ordinary HTTPS, and swappable modules add stronger tricks. No disguise lasts forever, so they are built to be replaced.
 - **Own your name.** Register once, keep it for life. The registry can refuse a sale; it cannot delete or reassign what is yours.
-- **Choose your trade-off.** `direct` for speed, `fast` for everyday use, `private` for when it matters. The app tells you what each one hides.
+- **Hide only if you want to.** Public services connect directly, with no detours, for games, calls and shops. Hidden services and visitors go through helpers. `private` is for when it really matters. The app always shows what is hidden.
 - **Keep the rest of your internet.** Split tunneling by default: only Frontier traffic goes through Frontier.
 - **Invisible in apps.** Developers embed one library. Their users get the benefits without installing or learning anything.
 - **Any device.** One library for phones, computers, servers, routers, browsers and small gadgets.
+- **Light.** Designed to run on a Raspberry Pi, and to use every core of a big server with the same code.
 - **Lend a hand safely.** Helper nodes pass encrypted traffic inside the network, within caps you set, and never visit normal websites for others.
 - **Run your own network.** Same code, your names, your price, your rules, your payment method.
 
