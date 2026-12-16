@@ -34,6 +34,7 @@ Defaults follow **fast → reliable → secure → private**. The order picks de
 | The embedded SDK never relays for others | relay code is in the SDK build |
 | A circuit uses only its own network's signed relay list | a relay admitted elsewhere carries this network's traffic |
 | One proof-of-work standard, bound to its purpose; never the only way in for a person | a feature invents its own puzzle |
+| A report about a helper triggers a test, never a punishment | counting reports changes a helper's standing, or a report reveals a circuit |
 | Never block an unproven address | a faked sender gets someone else blocked |
 | Every promise sits next to its limit | a doc says "anonymous", "unblockable" or "DDoS-proof" |
 

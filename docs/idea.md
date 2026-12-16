@@ -135,7 +135,20 @@ frontier up --hide-ip                  # always through helpers: services don't 
 
 **One real server, many helpers: `--shield`.** The server's address stays hidden, as behind a CDN, but visitors who don't hide need only one helper. The helpers must belong to the service or to someone it trusts, because they see both sides; a volunteer from the list is never used. For visitors it counts as level 1: a page reached in `fast` never loads anything through `shield`.
 
-| A multiplayer game | How |
+**It works for any server**: websites, shops, APIs, mail, databases, chat, video, games. Think of Cloudflare, without the parts that need trust:
+
+| | Cloudflare-style service | `shield` helpers |
+|---|---|---|
+| Hides the server, spreads visitors over many places | ✅ | ✅ |
+| Stops floods | ✅ huge capacity | As much as the helpers you use can carry |
+| Can read your traffic | Usually yes | **No**, it is encrypted end to end |
+| Filters bad requests (web firewall), caches dynamic pages | ✅ because it can read them | ❌ the server does that itself. [Caches](#-edge-cache-and-offline) serve public files |
+| Who can offer it | One company | Anyone: yourself, a friend, a hosting company that sells it |
+| Switching | Change DNS, wait, trust the next one | Sign a new record. Use several providers at once |
+
+Selling shield capacity is an ordinary business: the service pays the provider directly, and Frontier takes no part in it.
+
+| Example: a multiplayer game | How |
 |---|---|
 | Players notice nothing | `libfrontier` is inside the game: no VPN prompt, no account, no install, and players' machines never relay |
 | One helper is attacked | Sessions are keyed end to end with the server, so players move to another helper without logging in again |
@@ -412,6 +425,7 @@ A helper moves encrypted cells between Frontier nodes. Nothing else.
 | A circuit never uses two relays from one operator, network block or hosting provider | One big attacker has to look like many |
 | Bandwidth is measured by others, never self-declared | No claiming 100 Gb/s to attract traffic |
 | New relays earn roles with age; guard is the last one | An attack becomes slow and expensive |
+| [Tests and reports](#reporting-a-bad-helper) | Failing or lying helpers lose their role |
 | Statistical checks for relays that appear and change together | Finds families that don't declare themselves |
 
 **Who may become a helper?** Helpers are the backbone: without them there is no hidden service, no way around a bad NAT and no level 2 or 3. So who gets in matters, and each network decides. Policies can be combined as "any of these", for example "invite, or pay".
@@ -442,6 +456,36 @@ frontier network policy --relays invite,fee         # for the owner of a network
 ```
 
 **A closed or small network hides less.** If one person approved every helper, that person may be able to see both ends. The client shows this, and level 3 warns when a network has too few independent operators.
+
+### Reporting a bad helper
+
+A report button alone would be a weapon: attackers would report honest helpers until only their own are left. So **a report never punishes. It triggers a test, and only proof or repeated tests have consequences.**
+
+| What it did | Can it be shown? | What happens |
+|---|---|---|
+| Signed two contradicting statements | **Proof.** Anyone can check it | Removed at the next list |
+| Drops, delays or damages traffic, or lies about its speed | **Testable.** Witnesses send test traffic that looks like a normal user | Loses its role → probation → removed by the quorum, with a public reason and a right to appeal |
+| Treats some services or countries worse | Testable, if tests come from many places | Same |
+| Quietly records who connects | **Cannot be seen from outside** | No report system helps. Protection comes from design: no helper sees enough, and operators are kept apart |
+
+**Your own client doesn't wait for anyone.** It avoids a failing helper at once. But it changes its first hop only rarely, even when annoyed: otherwise an attacker would break the honest ones until you land on theirs.
+
+**The game, and the move against it**
+
+| A cheater's move | Counter-move |
+|---|---|
+| Report rivals with a thousand fake identities | The number of reports counts for nothing. A reporter gains weight only when tests confirm its earlier reports |
+| Behave for testers, cheat others | Tests come through normal circuits, at random times, and can't be told apart |
+| Get caught, come back under a new key | New helpers start at the bottom. Starting over must always cost more than behaving |
+| Be good for a year, then strike | Trust falls much faster than it rises, and no operator ever carries more than a small share 🎯 |
+| Run many helpers that vouch for each other | Helpers never rate each other. Families and providers are kept apart |
+| Bribe or pressure the judges | 5 of 7 witnesses, public reasons. Anyone can repeat the tests |
+| Report to learn who uses which path | A report names the helper, the kind of problem and the day. Never the circuit. It is sent later, through a different path |
+| Accuse for money | No rewards for reports. Payment would create accusations |
+
+The aim is simple: **honest work is the most profitable strategy, and cheating earns little before it is noticed.** How well the numbers hold is a question for `sim/`, with attackers who play all of these moves.
+
+In plain use: `frontier report <helper>` or one tap, with "slow", "broken" or "suspicious". `frontier relay status` shows an operator their own standing and how to fix it.
 
 **Incentives.** v1 pays nobody. Paying per byte invites fake traffic, and a token attracts the wrong crowd. What we use: hosting in `direct` or `fast` runs an *unlisted* helper by default, with a small cap (never in `private`, where going on- and offline together would expose the host); large services bring their own ingress capacity; a network owner may fund servers from name sales.
 
@@ -963,7 +1007,7 @@ A phase ends when its check passes, not on a date.
 |---|---|---|
 | **0. Paper** | Spec, threat model, simulator, QUIC spike, name and label check | Two people can implement the handshake from `spec/` alone and interoperate; an external cryptographer has reviewed the cell format and cipher IDs |
 | **1. Link** | Suite 1 (hybrid, post-quantum), `direct` mode, NAT traversal, `libfrontier` on an I/O-free core | Two home machines connect; the core also builds for iOS, Android, WebAssembly and one microcontroller; every parser fuzzed for 72 h without a crash |
-| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `shield` mode, helper policies open, invite, approval and closed, network minimum level (1–2), attack detection, standard proof-of-work, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
+| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `shield` mode, helper policies open, invite, approval and closed, network minimum level (1–2), attack detection, standard proof-of-work, helper tests and reports, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
 | **3. Names** | Transparency log, recovery keys, `frontier name buy`, peer records between networks, fee policy for helpers, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
 | **4. Reach** | **Share links through public gateways**, browser extension with the badge, first tricks (`webrtc`, `cdn`, reshaping), bridges, invitations, device apps with split tunneling, embeddable SDKs | Connects from networks that block UDP and unknown protocols. A leak test finds zero packets outside the tunnel for a locked app |
 | **5. Private** | Six-hop mode, network minimum level 3, guards, vanguards, padding | External crypto review published, findings fixed |
@@ -1004,3 +1048,4 @@ Each gets a decision record in `docs/decisions/` before the phase that needs it.
 | 9 | Let people send normal web traffic through **their own** server, as a personal VPN? | Separate program, own devices only, never part of `frontierd`. It must not blur the no-exit promise | Phase 4 |
 | 10 | How do networks recognise each other, and who looks after the protocol later? | Signed one-way peer records, not passed on; a foundation once there are independent networks | Phase 3; the genesis file must leave room for it in phase 0 |
 | 11 | How many independent operators does level 3 need before the client stops warning? | Derive it in `sim/` from the share of captured circuits; don't guess a number | Phase 5 |
+| 12 | How fast should a helper's trust rise and fall, and what share may one operator carry? | Simulate all the cheater's moves; pick values where cheating loses | Phase 2 |
