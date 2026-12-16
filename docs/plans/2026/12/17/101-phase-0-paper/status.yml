@@ -1,0 +1,15 @@
+plan: 101-phase-0-paper
+title: "Phase 0: paper"
+status: not_started        # not_started | in_progress | blocked | complete | superseded
+worked_by: ""              # empty = unclaimed
+percent: 0
+current_focus: 01-name-and-label
+slices:
+  - { file: 01-name-and-label.md, status: not_started, needs: owner }
+  - { file: 02-build-and-quic-spike.md, status: not_started }
+  - { file: 03-wire-and-handshake-spec.md, status: not_started }
+  - { file: 04-cell-format-review.md, status: not_started, needs: external reviewer }
+  - { file: 05-simulator.md, status: not_started }
+  - { file: 06-interop.md, status: not_started }
+evidence: []
+last_updated: 2026-12-17

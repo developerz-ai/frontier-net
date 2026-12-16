@@ -8,10 +8,10 @@ An open-source overlay network where names cannot be seized, services need no pu
 |---|---|
 | Why and for whom | [Problem](#-problem) · [Promises](#-what-we-promise-and-what-we-dont) |
 | How it works | [Modes](#-three-modes) · [A request, end to end](#-a-request-end-to-end) · [Wire](#-wire-and-transport) · [Crypto](#-cryptography) · [NAT and CGNAT](#-getting-through-nat-and-cgnat) · [Link styles and censorship](#-link-styles-plain-https-stealth) |
-| The network | [Relays](#-helper-nodes) · [Directory](#-finding-relays-and-services) · [Names](#-names-pay-once-own-forever) · [Forks](#-one-codebase-many-networks) |
+| The network | [Relays](#-helper-nodes) · [Directory](#-finding-relays-and-services) · [Names](#-names-pay-once-own-forever) · [Many networks](#-one-codebase-many-networks) · [Federation](#-nobody-owns-it-networks-of-networks) |
 | Scale and attacks | [DDoS](#-ddos) · [Scale](#-scale-the-arithmetic) · [Threat model](#-threat-model) |
 | Using it | [Hosting](#-hosting-and-using-it) · [Devices and split tunneling](#-devices-and-split-tunneling) · [Invisible in apps](#-invisible-inside-apps) · [Any device](#-any-device-one-library) · [Edge and offline](#-edge-cache-and-offline) |
-| Building it | [Repo](#-planned-repo-layout) · [Roadmap](#-roadmap) · [Rejected](#-rejected-ideas) · [Open questions](#-open-questions) |
+| Building it | [Engineering](engineering.md) · [Repo](#-planned-repo-layout) · [Roadmap](#-roadmap) · [Rejected](#-rejected-ideas) · [Open questions](#-open-questions) |
 
 ## 🔥 Problem
 
@@ -59,15 +59,84 @@ Strong anonymity, low latency, low bandwidth overhead: an anonymity system gets 
 | Mode | Path | Hides | Does not hide | Relay bytes per payload byte | For |
 |---|---|---|---|---|---|
 | `direct` | Hole-punched peer to peer; relay only if punching fails | Content | Your IP from the peer | 0, or 1 when relayed | Games, calls, file sync, your own machines |
-| `fast` (default) | Client → **A** → **B** → service | Client IP from service, service IP from client, content from both helpers | The link, if A and B collude or one party watches both. A also learns which services B hosts | 2 for bulk, more for tiny packets, +1 through a bridge | Web, APIs, shops, streaming |
+| `fast` | Client → **A** → **B** → service | Client IP from service, service IP from client, content from both helpers | The link, if A and B collude or one party watches both. A also learns which services B hosts | 2 for bulk, more for tiny packets, +1 through a bridge | Web, APIs, shops, streaming |
 | `private` | 3 client hops + 3 service hops, meeting at a rendezvous relay | Both ends from each other and from any single relay | End-to-end timing correlation by a global observer | 6 | Whistleblowing, sensitive hosting |
 | `mix` (later, research) | Fixed-size packets, random delays, cover traffic | Much more of the timing | Nothing is free: seconds of delay | High | Messages, mail, name registration |
+
+### Who picks the mode: public by choice, hidden by choice
+
+Most services are not secret and most visitors don't mind being seen, just as on today's web. They should not pay for hops they don't need. So each side sets a minimum, and **the connection uses the stricter of the two**. A service asks for `direct` (`--public`), `fast` (default) or `private`. A visitor asks for `direct` (normal, the default in the device app and CLI), `fast` (hide my IP) or `private`. The SDK has no default: a developer must name one.
+
+| | Visitor: **normal** (default) | Visitor: **hide my IP** | Visitor: **private** |
+|---|---|---|---|
+| Service: **public** | `direct`, no helpers: the fastest path there is | `fast`, through two helpers | `private` |
+| Service: **hidden** (default for `frontier serve`) | `fast` | `fast` | `private` |
+| Service: **private** | `private` | `private` | `private` |
+
+**In the app this is one slider.** Set it once for everything, or differently per app or per service.
+
+| Level | Name | Uses | You give up |
+|---|---|---|---|
+| 1 (default) | **Fastest** | Direct where the service is public, helpers where it is hidden | Public services see your IP |
+| 2 | **Hide my IP** | Always at least two helpers | Some delay |
+| 3 | **Private** | Six hops, padding, locked apps | Clearly slower |
+| 4 (later) | **Maximum** | `mix`: random delays and cover traffic | Seconds of delay; messages and mail only |
+
+Example: games on 1, browser on 2, one sensitive app on 3. How the connection *looks* from outside (Speed, HTTPS, Stealth) is a second, separate choice. **Encryption is the same at every level** and can't be turned down.
+
+**A service can require a level.** It is in the witnessed log, or in the key address itself, so nobody on the way can lower it or replay an older record.
+
+| Service | Might require |
+|---|---|
+| Game server, shop, video | 1: anyone, fastest path |
+| Forum, clinic, support group | 2: visitors must hide their IP, so the host never holds a list of them |
+| Newsroom drop box | 3 |
+
+If your level is lower, the client raises it for that service and says so. If it can't reach the required level, it doesn't connect.
+
+**You see it beside the address,** in the browser's own bar, near where `https` and the padlock used to be:
+
+| Badge | Means |
+|---|---|
+| ⚡ **Direct** | Encrypted. This service sees your IP |
+| 🛡 **IP hidden** | Encrypted, through helpers. The service doesn't see your IP |
+| 🧅 **Private** | Encrypted, six hops |
+| ⚠️ **Outside Frontier** | A normal website or a fallback. None of the above applies |
+
+- The badge says **what is hidden, never "safe"**. Many people read the padlock as "this site is honest". It never meant that, and a scam can use level 3 too.
+- The browser extension or device app draws it outside the page, so a page can't fake it. In Chrome and Edge an extension only gets a toolbar button, hidden until pinned: the "Open in Frontier" window pins it, and elsewhere setup isn't finished until you have. The browser's own "Not secure" label can still appear on `.alt` pages; first start explains it. A browser without them, including one that uses only the local gateway, shows no badge.
+- A tap shows the details: level, look, number of helpers, who owns the name and since when. Words and shapes carry the meaning, not color alone.
+
+- **A public service puts its address in its signed record.** It still gets a lifetime name, encryption, roaming and login by key. It gives up hiding, and can be flooded like any normal server.
+- **Hosting is hidden unless you say `--public`.** Publishing a home address by accident can't be undone. A wrong guess in the other direction only costs some speed.
+- **A normal visitor shows their IP to public services**, as on any website. The client says so at first start, shows it per connection, and lets you raise the level for everything or per app.
+- **Nothing steps down by itself**, and that holds for everything a page loads: a page reached in `fast` never causes a `direct` connection to another service. Otherwise one embedded image would reveal every visitor.
+- **A service can't lower its level overnight.** The level of a named service is in the witnessed log. Lowering it (3 → 2, or hidden → public) takes effect 30 days 🎯 after the witnesses dated it, or at once with the recovery key. Raising it is immediate. A key address has its level built in: another level is another address. Otherwise a stolen owner key could quietly start collecting visitors' IPs. Clients that knew the old level also ask once.
+
+```bash
+frontier serve 3000                    # hidden
+frontier serve 25565 --public          # game server: direct, lowest delay
+frontier up --hide-ip                  # always through helpers: services don't get my address
+```
+
+**For games, calls and trading, every millisecond counts.** On `direct`:
+
+| Trick | Saves |
+|---|---|
+| No helper in the path, no padding, no fixed cells | All detours |
+| Returning visitors send data in the first packet (0-RTT). Single-use ticket tied to the visitor's current address, only for requests safe to replay, off when the service is under load | One round trip |
+| Unreliable datagrams: a late packet is dropped, not waited for | Stalls after loss |
+| Small queues and paced sending | Delay while a download runs |
+| Several routes measured all the time. A detour or fallback uses only the **service's own** helpers, since whoever relays a direct connection sees both addresses | Poor internet routing |
+| `plain` link style | A second handshake and layer |
+
+🎯 When not relayed, `direct` adds under 1 ms to the normal round trip on a desktop computer, and opens a first connection in no more round trips than HTTPS over TCP.
 
 Rules that make the modes honest:
 
 - **The client picks A, the service picks B.** In `fast`, B knows the service's real IP, because the service connects to it. B is the service's own choice, like a CDN. If that is unacceptable, use `private`.
 - **B should be shared by many services.** If B serves one name, then A, which sees B, knows what you are visiting. Even a shared B narrows it down, and sizes and timing narrow it further. A dedicated ingress gives this privacy up: the descriptor says so and the client shows it.
-- **A service sets its minimum mode.** A client may go stronger, never weaker. No silent fallback: if `private` cannot connect, it fails.
+- **A service sets its minimum mode, and so does the visitor.** Either may go stronger, never weaker. No silent fallback: if `private` cannot connect, it fails.
 - **Every circuit uses the shared relay pool**, whichever network it belongs to. Splitting the pool splits the crowd people hide in.
 - **Separate identities, separate circuits.** Streams are isolated per app and per destination, so two accounts never share a path by accident.
 - **Sticky first hops in every mode.** `fast` keeps two A helpers for months, picked from relays with a track record; latency only ranks those two. `private` adds layered middle hops (vanguards). Choosing new first hops often guarantees picking a bad one eventually.
@@ -183,7 +252,7 @@ All run at once, and traffic starts on the relay immediately. The connection upg
 
 ## 🥷 Link styles: plain, HTTPS, stealth
 
-How a connection looks from outside is a setting, separate from the mode. Any style works with any mode.
+How a connection looks from outside is a setting, separate from the mode. Any style works with any mode, with one exception: a disguise that you or the network's genesis file **chose** also turns on "hide my IP". The automatic move to `https` where UDP is blocked does not: it is there to get through, not to hide. A public service's address is in a public record, so a costume on a direct connection hides nothing.
 
 | Style | What an observer sees | Availability | Cost |
 |---|---|---|---|
@@ -201,7 +270,7 @@ frontier up --look stealth     # best installed trick, or name one: --look webrt
 
 | Rule | Why |
 |---|---|
-| The setting lives in the protocol: both ends negotiate it, and a network can set its own default in the genesis file | A network for a censored country starts with `https`; a game network stays `plain` |
+| The setting lives in the protocol: both ends negotiate it, and a network can set its own default in the genesis file | A network for a censored country starts with `https`, and can make "hide my IP" the visitor default; a game network stays `plain` |
 | If `plain` is blocked, the client moves to `https` by itself | It must just work. On that connection it never moves back by itself |
 | "Always disguise" is one switch | The first `plain` attempt is already visible. In a dangerous place it must never happen |
 | Tricks are modules outside the core | Hiding from a censor is a cat-and-mouse game. The mouse must change clothes without surgery |
@@ -359,7 +428,7 @@ One registry per network. You send a public key and a payment, once, for life. A
 
 An EVM or Solana contract can replace the log through the same interface. If so, the contract must have **no admin and no upgrade key**; otherwise "nobody can delete" depends on who holds that key.
 
-**An entry stores:** name · hash of the owner's keys · hash of the recovery key. No addresses, no e-mail, no payment data.
+**An entry stores:** name · hash of the owner's keys · hash of the recovery key · minimum level. No addresses, no e-mail, no payment data.
 
 **Where the service lives** is a separate record, signed by the owner, free to update and stored off the ledger. Newest version wins; old versions cannot be replayed.
 
@@ -398,6 +467,7 @@ stateDiagram-v2
 | Event | Rule |
 |---|---|
 | Owner key changes the owner or sells the name | Takes effect after a public delay (30 days 🎯). The recovery key can veto it, and a veto counts once a quorum of witnesses has it, whether or not the registry logged it |
+| A service lowers its level, including hidden → public | Logged. 30 days 🎯 from the witnessed date, or at once with the recovery key |
 | Both keys sign | Immediate |
 | Recovery key changes | Only the recovery key can do that |
 | Crypto suite retires | The recovery key is SLH-DSA in every suite and stays valid, so it can move the name to the new suite |
@@ -421,6 +491,47 @@ stateDiagram-v2
 - Only the two ends learn which network a circuit is for. Relays in the middle do not need to know.
 - Private networks for a family or a company are the same thing, with an invite list.
 
+## 🤝 Nobody owns it: networks of networks
+
+There is no "the" Frontier. Anyone can start a network, there can be any number, and they can join up, as e-mail servers, Mastodon servers and Matrix servers do.
+
+**Joining means recognising each other, never merging.** Two networks may both have a `forum`. Since every name carries its network, `forum.frontier.alt` and `forum.pirates.alt` live side by side and nobody loses theirs.
+
+| Step | What happens |
+|---|---|
+| 1. Agree | Each network signs a short *peer record*: the other's network ID, the label it goes by here, what is shared, until when |
+| 2. Use | Your client can open names of the other network without joining it first. It checks them against **that** network's own log and witnesses |
+| 3. Part | Either side ends it with public notice (30 days 🎯). Anyone who added the other network themselves keeps it |
+
+| Rule | Why |
+|---|---|
+| Recognition works in one direction at a time | A small network can recognise a big one without asking |
+| It is not passed on: A knows B and B knows C doesn't mean A knows C | One careless network can't bring in a hostile one |
+| A peer record vouches for an ID and a label, not for names or content | No network can create or change names in another |
+| A relay still signs up for each network itself | Joining networks doesn't volunteer anyone's machine |
+| The user has the last word: add, rename or block any network | A network's politics don't decide what you can reach |
+
+**What we learned from the others**
+
+| From | We take | We avoid |
+|---|---|---|
+| **E-mail** | Anyone can run a server and still reach everyone | A few giants deciding whose messages arrive |
+| **Mastodon (ActivityPub)** | Many communities with their own rules; the right to cut ties with a bad one | Identity tied to a server: when it closes, you start again. Here your key and name outlive every server |
+| **Matrix** | Conversations copied to every participating server, so none can end them; shared, optional block lists | Copying and reconciling everyone's history, which is heavy. We share names and IDs, not content |
+| **Nostr** | Your key is you; use any relay | No readable unique names, and lost keys with no way back |
+| **IPFS, web3** | Content by hash; names as keys | Needing a coin to take part |
+
+**Apps on top.** Mastodon, Matrix or Nostr servers could run as Frontier services: no public IP, and a name nobody can take from them. They expect normal domains and certificates, so each needs testing first.
+
+**What "nobody owns it" means, honestly**
+
+| Part | Who has power | What limits it |
+|---|---|---|
+| Code | Today: this project's maintainers | Apache-2.0: copy it and go your own way |
+| Protocol | Whoever writes `spec/` | Public decisions, and two independent implementations before anything is final. Goal: a neutral foundation once other networks exist |
+| One network | Its registry owner and witnesses | Can refuse sales and peers. Can't delete names, read traffic or stop you from using another network |
+| The main network | Its founders, at the start | It has no special rights in the code beyond being the built-in default, and a fork can change that line |
+
 ## 🛡 DDoS
 
 Principle: **an unproven packet costs us almost nothing, and an attacker something.**
@@ -433,7 +544,7 @@ Principle: **an unproven packet costs us almost nothing, and an attacker somethi
 | Service under attack | Proof-of-work that rises with load (Tor's Equi-X approach), or tickets for known users who skip the queue |
 | Ingress | Everyone gets a public set of ingress helpers, which we expect to lose under attack. **Clients with a ticket** (proof-of-work, payment or an account) get a small private set derived from that ticket (shuffle sharding). Without the ticket, free identities would reveal every ingress in minutes |
 | Helpers | At least 3 ingress helpers per service, in different networks. A flooded helper drops the attacked service first |
-| Origin | No public address. It dials out |
+| Origin | Hidden service: no public address, it dials out. **Public service: the ingress rows above don't apply.** It needs its own capacity, or goes hidden while under attack; its old address stays known, so it needs a new one, and coming back within 30 days takes the recovery key |
 | Static content | Served by caches; the origin never sees the load |
 
 **What this cannot do.** The public record is 31.4 Tb/s (2025). Nobody's protocol saves a 1 Gb/s server from that: packets fill the cable before any code runs. Frontier makes the target hard to find, cheap to replace and spread out. Absorbing a flood still takes real capacity. And **an attack on a service is an attack on its helpers**, including the neighbours they host.
@@ -456,7 +567,7 @@ What follows:
 
 | Relay class | CPU | RAM | Link | Role |
 |---|---|---|---|---|
-| Home | 2 cores | 512 MB | 20–100 Mb/s cap | Bridge |
+| Home, Raspberry Pi 4 and up | 2 cores | 512 MB in the machine, [under 64 MB used](engineering.md#-budgets) 🎯 | 20–100 Mb/s cap | Bridge |
 | Server | 4–8 cores | 8 GB | 1–10 Gb/s | Middle, ingress |
 | Backbone | 32+ cores | 64 GB | 25–100 Gb/s, XDP | Ingress for large services, cache |
 
@@ -467,15 +578,15 @@ Specs are estimates until we benchmark.
 | Adversary | `direct` | `fast` | `private` |
 |---|---|---|---|
 | Wi-Fi owner or ISP reading traffic | ✅ | ✅ | ✅ |
-| ISP learning which service you visit | ❌ sees the peer's IP | ✅ unless an app keeps a clearnet fallback | ✅ |
+| ISP learning which service you visit | ❌ sees the service's IP | ✅ unless an app keeps a clearnet fallback | ✅ |
 | Service learning your IP | ❌ | ✅ in apps and protected browsers; ❌ in an ordinary browser, one image from a normal website is enough | ✅ locked app only |
 | Client learning the service's IP | ❌ | ✅ | ✅ |
-| One malicious relay | ✅ | ⚠️ A learns your IP and which services B hosts; B learns the service's IP | ✅ |
+| One malicious relay | ✅ none in the path; ⚠️ if relayed, the service's helper sees both IPs | ⚠️ A learns your IP and which services B hosts; B learns the service's IP | ✅ |
 | Two colluding relays in your path | – | ❌ | ⚠️ depends on which two |
 | Someone watching both ends | ❌ | ❌ | ❌ padding only raises the cost |
 | A future quantum computer reading old recordings | ✅ | ✅ | ✅ |
 | Registrar takes the name away | ✅ | ✅ | ✅ |
-| Hosting provider is found and pressured | ❌ peers see the IP | ⚠️ every B it used knows the IP | ✅ |
+| Hosting provider is found and pressured | ❌ the IP is in a public record | ⚠️ every B it used knows the IP | ✅ |
 | Malware on your device, or logging in with your real name | ❌ | ❌ | ❌ |
 
 **C++ is part of the threat model.** It parses hostile input from strangers. The price of choosing it:
@@ -547,7 +658,7 @@ The same five steps are five buttons in the device app. `frontier doctor` explai
 | Way in | For | Order |
 |---|---|---|
 | SOCKS5 and HTTP proxy, with a password per app | Browsers and apps, no admin rights. The password also keeps apps on separate circuits | 1st |
-| Local web gateway, `forum.frontier.alt.localhost` | Ordinary browsers | 1st |
+| Local web gateway, `forum-frontier.localhost` | Ordinary browsers | 1st |
 | Docker image / sidecar | `docker compose` services get a name without opening a port | 1st |
 | `libfrontier`, C ABI | Everything else is built on it | 1st |
 | `frontier0` network interface (TUN) | Any TCP or UDP program unmodified: SSH, databases, mail | 2nd |
@@ -566,7 +677,59 @@ chat.send("howdy");
 
 **How old programs work.** The client answers lookups itself and gives each name a private local IPv6 address, valid only on that machine. SMTP works between Frontier servers because the client also answers mail lookups. Mail to Gmail does not: that needs an exit, and we don't have one.
 
-**Browsers are a trap.** They disable features on pages they don't consider secure, and no public authority issues certificates for `.alt`. Firefox made an exception for `.onion`; we have none. The way around is a local gateway: browsers generally treat `*.localhost` as secure, and each name keeps its own origin. To be tested per browser in phase 2.
+### Where it lives in the system
+
+**One background service per device.** It answers `.alt` names and carries the traffic through a virtual network card, so every program works without knowing about Frontier: browsers, mail, games, SSH. Nothing is loaded into other programs.
+
+| System | How | Not |
+|---|---|---|
+| Linux | `frontierd` as a systemd service, TUN, `.alt` routed to it by systemd-resolved | Kernel module: one bug takes down the machine |
+| Windows | Windows service with the Wintun card, `.alt` sent to it by a name-resolution rule | DLL inside other programs: fragile, and antivirus treats it as malware |
+| macOS, iOS | Network Extension | Kernel extension |
+| Android | App using `VpnService`; a library for apps that embed us | Root |
+
+This solves *reaching* `.alt` in any program. Browsers still need the steps below for secure pages, the badge and blocking outside content.
+
+**Gateways: nothing to install at all.**
+
+| Gateway | How you join | Who can see what |
+|---|---|---|
+| **Home box** (router, NAS, Raspberry Pi) | Join its Wi-Fi. Phones, TVs and consoles in the house can open `.alt` names | Its owner can see which services you open, and any content the app doesn't encrypt itself |
+| **Your own box, from anywhere** | Scan a QR code with the standard WireGuard app. Only `.alt` traffic is sent to your box. Works before we have a phone app | Same as the home box: use your own or a trusted person's |
+| **Public web gateway**, `forum.gateway.example` | A normal link in any browser. Good for showing a site to someone new | Its operator can see **everything**, including passwords, and your IP |
+
+- A gateway lets people *into* Frontier. It is not an exit: nobody reaches normal websites through it.
+- Public gateways are read-only by default, show a banner saying who runs them, and serve only services that allow it. They never serve a service that requires level 2 or higher.
+- Anyone can run one, and its operator answers for what it shows, like any website. `frontierd` never runs one unasked.
+- Devices with the client skip the home box and keep their own end-to-end encryption.
+
+**More easy ways in, by effort.** Ideas to test with users, not promises.
+
+| Idea | Why it could spread |
+|---|---|
+| Share link: opens through a public gateway, then offers the app | The first visit needs no install |
+| Phone as a gateway: its hotspot brings friends in | Spreads in person |
+| Plugins: WordPress, Godot, Unity, Docker Compose, Home Assistant | Hosts are already there. "Publish on Frontier" is one button |
+| Ready-made image for a Raspberry Pi or travel router | Plug in, scan, done |
+| Web client in WebAssembly | A link is the app. The site serving it must be trusted |
+
+### Browsers: no fork
+
+A fork means shipping someone else's security fixes within days, forever. We own a thin layer around browsers that others maintain.
+
+| Step | What | Covers |
+|---|---|---|
+| 1 | **Local gateway.** `forum-frontier.localhost` in Chrome, Edge and Firefox; Safari only where it resolves `*.localhost` | Works on day one, nothing to install in the browser. Level 1 only for an address you opened yourself, level 2 for anything a page loads. No badge, no blocking of outside content |
+| 2 | **Extension** for Chrome, Edge and Firefox, talking to `frontierd` | `.alt` links, the badge, blocking of outside content, level per site. Typed names are safe only from step 3 |
+| 3 | **"Open in Frontier" window**: the installed browser started with its own clean profile, our extension and proxy already set | Keeps Frontier browsing apart from normal logins and cookies |
+| 4 | **Phone app with the system's web view**, sent through our proxy | iOS 17 and later, and Android, where extensions are limited. Apple and Google patch the engine |
+| Level 3 | **A hardened browser someone already maintains**, such as Mullvad Browser (Tor Browser without Tor), pointed at our proxy | Hiding the IP is useless if the browser itself is recognisable. Needs their agreement and our tests. Desktop only: we know of no such browser for phones |
+
+- **Why not only an extension?** Browsers switch features off on pages they don't consider secure, and no public authority issues certificates for `.alt`. They generally do treat `*.localhost` as secure, so the gateway stays underneath. Firefox made an exception for `.onion`; asking for one for us is a long shot worth taking later.
+- **One label per name.** `forum.frontier.alt` becomes `forum-frontier.localhost` (a hyphen in a name is doubled). With `forum.frontier.alt.localhost`, all names would count as one website, and any of them could set cookies for the others. Our gateway also strips `Domain` from cookies. This shape ends up in bookmarks, so it is settled before the first release.
+- **The gateway answers only its own browser.** Websites can also call `localhost`, so it needs a per-profile secret and checks where each request comes from.
+- **Extension limits are real.** Stores can remove it, and Chrome restricts what extensions may block. Where blocking isn't possible, the proxy of step 3 refuses outside addresses instead.
+- **To be tested per browser in phase 2**: secure pages, secure DNS bypass, WebRTC leaks, and the badge.
 
 ## 📱 Devices and split tunneling
 
@@ -585,6 +748,8 @@ Installs like a VPN app: one switch, on phones and computers. It differs in one 
 |---|---|
 | A `.alt` lookup escapes to the normal DNS server | The client answers all `.alt` queries itself, and fails closed when it is off |
 | A `.alt` page loads an image from a normal website, which sees your real IP | Blocked by default in every mode, by the browser extension and the device app. A browser set up by hand, without them, is **not** protected |
+| A hidden page loads something from a *public* `.alt` service, which sees your real IP | The extension and the app know the page and enforce its level for everything it loads. The gateway and HTTP proxy can't see the page, so any request that didn't start in the address bar or on the same origin (`Sec-Fetch-Site` missing, or other than `none` and `same-origin`) gets at least level 2. SOCKS shows no headers: one login is one level, never level 1 for a browser |
+| A `.alt` name typed in the address bar goes to the search engine (Chrome, Edge) or to DNS (Firefox), because the browser doesn't know the ending | The "Open in Frontier" window is set up so it never is. In a normal profile use links or the extension's keyword: a bare typed name is **not** protected, and setup says so |
 | A browser with built-in secure DNS skips our resolver and sends the name to its DNS company | Browser policy where possible, otherwise that browser goes through the proxy |
 | IPv6, WebRTC or a second interface goes around the tunnel | Firewall rules for locked apps, not only routes |
 | The tunnel drops for a second and traffic falls back | Locked apps have no other route |
@@ -600,7 +765,7 @@ Installs like a VPN app: one switch, on phones and computers. It differs in one 
 
 | VPN app feature | In Frontier |
 |---|---|
-| Quick connect | One button; the best helpers are chosen for you |
+| Quick connect | One button; the best path is chosen for you, without helpers where none are needed |
 | Obfuscated servers | The `https` and `stealth` looks |
 | Kill switch | Locked apps: no Frontier, no traffic |
 | Split tunneling | On by default, per name or per app |
@@ -621,7 +786,7 @@ The best outcome: **people use Frontier without knowing it exists.** An app link
 
 | A chat app, game, shop or bank app gets | Without |
 |---|---|
-| Servers nobody can find to attack, or block by name | A DDoS contract and hostname rotation |
+| With hidden services: servers with no public address to attack or block | A DDoS contract and hostname rotation |
 | Calls and transfers straight between users, with relay fallback | Running STUN and TURN servers |
 | Connections that survive Wi-Fi → 5G | Reconnect logic |
 | Post-quantum end-to-end encryption | Touching cryptography |
@@ -636,7 +801,7 @@ The best outcome: **people use Frontier without knowing it exists.** An app link
 | An embedded client **never relays** for others | The relay code is not in the SDK build |
 | It uses no one's data plan or battery beyond the app's own traffic | Same |
 | The app can ask which mode is active and what it hides, and must not claim more | SDK API and licence-neutral guidelines |
-| `direct` shows your IP to other users, so it is never chosen silently | The developer must name the mode |
+| `direct` shows your IP to the other side, so an app never uses it silently | The developer must choose it in code; in the device app it is the visitor's setting |
 | Every app has its own identity | No shared ID that could link a person across apps |
 | No other program can borrow that identity | The SDK opens no local port; it plugs into the HTTP client inside the app. Where a socket is unavoidable it needs a random password per launch |
 
@@ -698,9 +863,9 @@ A phase ends when its check passes, not on a date.
 |---|---|---|
 | **0. Paper** | Spec, threat model, simulator, QUIC spike, name and label check | Two people can implement the handshake from `spec/` alone and interoperate; an external cryptographer has reviewed the cell format and cipher IDs |
 | **1. Link** | Suite 1 (hybrid, post-quantum), `direct` mode, NAT traversal, `libfrontier` on an I/O-free core | Two home machines connect; the core also builds for iOS, Android, WebAssembly and one microcontroller; every parser fuzzed for 72 h without a crash |
-| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `frontier serve`, apt repository, Docker | Download to reachable service in under 60 s, behind NAT |
-| **3. Names** | Transparency log, recovery keys, `frontier name buy`, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; The registry server is wiped, every name still resolves, and one owner replaces a key |
-| **4. Reach** | First tricks (`webrtc`, `cdn`, reshaping), bridges, invitations, device apps with split tunneling, embeddable SDKs | Connects from networks that block UDP and unknown protocols. A leak test finds zero packets outside the tunnel for a locked app |
+| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
+| **3. Names** | Transparency log, recovery keys, `frontier name buy`, peer records between networks, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
+| **4. Reach** | **Share links through public gateways**, browser extension with the badge, first tricks (`webrtc`, `cdn`, reshaping), bridges, invitations, device apps with split tunneling, embeddable SDKs | Connects from networks that block UDP and unknown protocols. A leak test finds zero packets outside the tunnel for a locked app |
 | **5. Private** | Six-hop mode, guards, vanguards, padding | External crypto review published, findings fixed |
 | **6. Scale** | XDP, caches, shuffle sharding, multipath | Simulated 100,000 relays; one relay sustains 10 Gb/s |
 
@@ -710,6 +875,7 @@ Until phase 5 is done, the README and the client say plainly: **not for situatio
 
 | Idea | Why not |
 |---|---|
+| Our own browser fork | Endless security patching for a small team. Thin layer on browsers others maintain |
 | Exit nodes | Donors would carry other people's abuse. It is the promise that makes donating safe |
 | Post-quantum "in phase 3" | Breaks the wire format and leaves early traffic recordable |
 | Magic bytes and network ID in each packet, to filter junk cheaply | One firewall rule blocks the network. A keyed check filters as well and shows nothing |
@@ -730,9 +896,10 @@ Each gets a decision record in `docs/decisions/` before the phase that needs it.
 | 1 | Which QUIC library? | Spike ngtcp2 and picoquic: multipath, datagrams, licence, and whether the TLS handshake can be replaced. `plain` uses our hybrid handshake as the QUIC handshake; `https` keeps genuine QUIC-TLS outside with ours inside, or it could not pass for HTTP/3 | Phase 0 |
 | 2 | `private` cipher for lossy datagrams | Wide-block with a per-packet tweak and its own cipher ID; find the reviewer now | Phase 0 design, phase 5 ship |
 | 3 | Is "Frontier" usable as a name? Frontier is also a US internet provider, owned by Verizon since 2026-01 | Trademark search now. Choose the `.alt` label separately: it ends up inside lifetime names and can never change | Phase 0 |
-| 4 | Secure pages in normal browsers | `*.localhost` gateway first, extension second. No local certificate authority, no browser fork | Phase 2 |
+| 4 | Secure pages in normal browsers | [No fork](#browsers-no-fork): `*.localhost` gateway, then extension, then a separate window. No local certificate authority | Phase 2 |
 | 5 | Who are the first witnesses? | 7 independent parties, 5 signatures, different countries and hosts | Phase 2 |
 | 6 | Legal duties of the registry owner: payments, sanctions, trademarks, EU Cyber Resilience Act | Ask a lawyer before running a public relay list, and about "we cannot delete" in particular: a trademark order against a name is the likely first test | Phase 2 |
 | 7 | Lifetime names and squatting | Rules go in the genesis file, since sales can't be undone: auction for names up to 4 characters, reserved list, price rising with volume per buyer | Phase 3 |
 | 8 | Padding: how much is worth it, in `fast` too? | Measure in `sim/` against published attacks | Phase 2 for `fast`, 5 for `private` |
 | 9 | Let people send normal web traffic through **their own** server, as a personal VPN? | Separate program, own devices only, never part of `frontierd`. It must not blur the no-exit promise | Phase 4 |
+| 10 | How do networks recognise each other, and who looks after the protocol later? | Signed one-way peer records, not passed on; a foundation once there are independent networks | Phase 3; the genesis file must leave room for it in phase 0 |

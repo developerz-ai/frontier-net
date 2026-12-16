@@ -19,6 +19,8 @@ Sources checked 2026-12, mostly through search summaries and abstracts. **Read t
 | **GNU Name System** | Encrypted, unlinkable name records | Names are not globally unique | One registry per network |
 | **Certificate Transparency** | Append-only logs, proofs, public audit | A log alone can show two faces | Witness co-signatures |
 | **Cloudflare** | Hide the origin, cache at the edge, drop junk early | One company sees and controls a lot | Edge roles anyone can run, encrypted chunks |
+| **Mastodon, Matrix, e-mail** | Many independent servers that work together, shared block lists | Identity tied to a server; big servers dominate; heavy history sync | Identity is a key; networks recognise each other and share no content |
+| **Nostr** | Your key is your identity, any relay will do | No readable unique names, no key recovery | Names and recovery keys |
 | **Reticulum / DTN** | Works over any link, store and forward | Niche tooling | Same objects online and offline |
 | **SCION** | The sender chooses the path | Needs ISPs to take part | Path choice in the overlay |
 
@@ -90,6 +92,16 @@ Sources checked 2026-12, mostly through search summaries and abstracts. **Read t
 | Largest publicly disclosed DDoS: 31.4 Tb/s, lasting 35 s | [Cloudflare, 2025 Q4](https://blog.cloudflare.com/ddos-threat-report-2025-q4/) | Spread and hide. Small relays cannot absorb it |
 | Tor services ask for Equi-X proof-of-work only when under stress | [Tor spec](https://spec.torproject.org/hspow-spec/v1-equix.html) | Same approach |
 | Sybil nodes can censor chosen content in the IPFS DHT; detection and mitigation exist | [NDSS 2024 preprint](https://arxiv.org/abs/2307.12212) | DHT holds descriptors only, under rotating keys |
+
+## 🌐 Browsers
+
+| Finding | Source | Consequence |
+|---|---|---|
+| Safari has long failed to resolve `*.localhost` | [WebKit bug 160504](https://bugs.webkit.org/show_bug.cgi?id=160504) | The gateway can't promise "any browser" |
+| IPFS gateways fold a dotted name into one label (dots become hyphens, hyphens are doubled), so each site is separate | Background, no source checked | Same shape for `forum-frontier.localhost` |
+| Chrome sends typed names with unknown endings to search | [chromium-discuss](https://groups.google.com/a/chromium.org/g/chromium-discuss/c/vNcGU6vmK5Q) | Typed `.alt` names leak in a normal profile |
+| Chrome can pin an extension's button only by policy | [Google](https://support.google.com/chrome/a/answer/9867568) | The badge needs the separate window, or a user who pins it |
+| Android web views can be sent through a proxy | [Android](https://developer.android.com/reference/androidx/webkit/ProxyController) | Phone app without our own engine |
 
 ## ⚖️ Outside the protocol
 

@@ -19,6 +19,7 @@ Defaults follow **fast → reliable → secure → private**. The order picks de
 |---|---|
 | Relays have no clearnet exit: the code is absent, not disabled | a flag could turn it on |
 | No silent downgrade of mode, suite or split tunnel: fail closed | a `private` dial "falls back" to `fast` |
+| Anonymity is a choice, encryption is not. Public service + level 1 visitor = `direct`; hosting is hidden unless `--public` | hops are forced on people who don't need them, or an address is published without being asked for |
 | Hybrid post-quantum from the first release | a doc schedules it for later |
 | Link style is a setting: `plain` (default, fastest), `https` (built in), `stealth` (swappable modules) | a magic number or network ID is sent in clear, a trick lands in `core/`, or a client drops from `https` to `plain` by itself on the same connection, or ignores "always disguise" |
 | Whole crypto suites, compiled in | an API lets a caller pick a cipher |
@@ -42,11 +43,13 @@ One word per thing, in docs, code and UI.
 | helper / relay | Node that forwards cells. "Helper" to users, `relay` in code | jump node, exit |
 | bridge | Unlisted helper for censored users | |
 | service | Something hosted, reached by name or key | hidden server |
-| mode | `direct` `fast` `private` `mix` | tier, level |
+| mode | The path: `direct` `fast` `private` `mix` | tier |
+| level | 1–4: the minimum a visitor or service asks for. The stricter side picks the mode | mode |
 | link style | How a connection looks from outside: `plain`, `https`, `stealth` | mode |
 | suite | One numbered, complete crypto set | cipher list |
 | witness | Independent co-signer of the name log and relay list | validator, miner |
 | registry | The one seller of names in a network | registrar |
+| peer record | One network's signed recognition of another | merge, bridge |
 | genesis file | Signed definition of a network | config |
 
 Programs: `frontierd` daemon · `frontier` CLI · `libfrontier` C ABI · `frontier0` interface · names `<name>.<network>.alt`.
@@ -79,8 +82,10 @@ Programs: `frontierd` daemon · `frontier` CLI · `libfrontier` C ABI · `fronti
 | Need | Read |
 |---|---|
 | The design | [docs/idea.md](docs/idea.md) |
+| Performance, memory, SIMD, budgets, planned scripts | [docs/engineering.md](docs/engineering.md) |
 | Evidence, sources, other networks | [docs/prior-art.md](docs/prior-art.md) |
-| Decisions and why | `docs/decisions/` (created with the first record) |
+| Current work: phase 0 | [plan](docs/plans/2026/12/17/101-phase-0-paper/overview.md), tracked in its `status.yml` |
+| Decisions and why | [docs/decisions/](docs/decisions/README.md) |
 | C++ rules | [.claude/rules/cpp.md](.claude/rules/cpp.md), loads with C++ files |
 | House standards | [gold-standards-in-ai](https://github.com/developerz-ai/gold-standards-in-ai) |
 
