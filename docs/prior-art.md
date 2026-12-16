@@ -91,6 +91,7 @@ Sources checked 2026-12, mostly through search summaries and abstracts. **Read t
 |---|---|---|
 | Largest publicly disclosed DDoS: 31.4 Tb/s, lasting 35 s | [Cloudflare, 2025 Q4](https://blog.cloudflare.com/ddos-threat-report-2025-q4/) | Spread and hide. Small relays cannot absorb it |
 | Tor services ask for Equi-X proof-of-work only when under stress | [Tor spec](https://spec.torproject.org/hspow-spec/v1-equix.html) | Same approach |
+| The published Equi-X and HashX code is LGPL-3.0 | [equix crate](https://docs.rs/crate/equix/0.6.1/source/Cargo.toml), 2026-12 | Can't simply be linked into closed apps |
 | Sybil nodes can censor chosen content in the IPFS DHT; detection and mitigation exist | [NDSS 2024 preprint](https://arxiv.org/abs/2307.12212) | DHT holds descriptors only, under rotating keys |
 
 ## 🌐 Browsers

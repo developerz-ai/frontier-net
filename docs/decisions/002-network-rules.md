@@ -9,8 +9,8 @@ Each network chooses who may run helpers, its minimum level and which other netw
 
 ## Decision
 - The genesis file holds keys, witnesses, suites and the **limits** of the rules.
-- Current helper policy, minimum level and minimum version live in the witnessed relay list. Tightening is immediate. Loosening takes 30 days, can be vetoed with the recovery key, and each client asks once.
-- A circuit uses only relays from its own network's list. A network may adopt another network's list.
+- Current helper policy, minimum level and minimum version live in the network's own witnessed log, so a network that adopts another's relay list keeps its own rules. Tightening is immediate. Loosening takes 30 days, can be vetoed with the recovery key, and each client asks once.
+- A circuit uses only the relay list the genesis file names: the network's own, or one adopted by ID.
 - The minimum level also covers its members when they visit other networks.
 - Networks recognise each other through one-way peer records in the witnessed log. A label is bound to one ID for good.
 

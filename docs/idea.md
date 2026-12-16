@@ -99,7 +99,7 @@ Example: games on 1, browser on 2, one sensitive app on 3. How the connection *l
 | Network | Minimum | Effect |
 |---|---|---|
 | Main network, games, shops | 1 | Everyone chooses for themselves |
-| Community in a censored country | 2 | `--public` doesn't exist there, and no member connects `direct` anywhere unless they allowed it for that network themselves |
+| Community in a censored country | 2 | `--public` and `--shield` don't exist there, and no member connects `direct` anywhere unless they allowed it for that network themselves |
 | Network for journalists and sources | 3 | Everything takes six hops. Needs about three times the helper capacity of level 2, and a large, independent helper list: with a small one it hides less than level 3 on the main network |
 
 - Raising the minimum is immediate for new connections. Lowering it follows the [rules for loosening](#-one-codebase-many-networks).
@@ -133,7 +133,7 @@ frontier serve 25565 --shield eu,us    # address hidden behind your own helpers 
 frontier up --hide-ip                  # always through helpers: services don't get my address
 ```
 
-**One real server, many helpers: `--shield`.** The server's address stays hidden, as behind a CDN, but visitors who don't hide need only one helper. The helpers must belong to the service or to someone it trusts, because they see both sides; a volunteer from the list is never used. For visitors it counts as level 1: a page reached in `fast` never loads anything through `shield`.
+**One real server, many helpers: `--shield`.** The server's address stays hidden, as behind a CDN, but visitors who don't hide need only one helper. The helpers must belong to the service or to someone it trusts, because they see both sides; a volunteer from the list is never used. The software enforces it: a helper carries `shield` traffic only for services its operator has configured, listed relays refuse one-hop circuits, and clients refuse a shield helper that appears in a relay list they hold. For visitors it counts as level 1: a page reached in `fast` never loads anything through `shield`.
 
 **It works for any server**: websites, shops, APIs, mail, databases, chat, video, games. Think of Cloudflare, without the parts that need trust:
 
@@ -407,7 +407,7 @@ A helper moves encrypted cells between Frontier nodes. Nothing else.
 | Hard caps | Mbps, GB per day, connections, CPU. Enforced before any work is done |
 | You cannot read what you carry | Layered encryption |
 | You store no one's content | Caching is a separate role that you must turn on |
-| You choose which networks may list you | A relay appears in a network's list only with its own signature for that network. This controls who can find you, not what a circuit carries: a relay on several lists cannot tell which network a circuit is for, a relay on one list can |
+| You choose which networks may list you | A relay appears in a network's list only with its own signature for that network. This controls who can find you, not what a circuit carries: a relay on several lists cannot tell which network a circuit is for, a relay on one list can. Another network may adopt that list without asking you |
 
 **Honest limits.** Operators of Tor middle relays report banks and shops blocking their home IP, just for being on the public list. So the **default for a home connection is an unlisted bridge**; publicly listed relays are for servers.
 
@@ -584,7 +584,7 @@ stateDiagram-v2
 | Its name: `alice.pirates.alt` | SDKs, tools, transports |
 
 - A network is one signed **genesis file**: registry key, recovery key, witnesses, suites, and the **limits** of its rules. Its hash *is* the network ID, so it never changes.
-- **What can change** lives in the witnessed relay list: the current helper policy, the current minimum level, the minimum version. They can only move inside the limits. Tightening is immediate. Loosening takes 30 days 🎯 from the witnessed date, can be vetoed with the network's recovery key, and each client asks its user once.
+- **What can change** lives in the network's own witnessed log, next to its names: the current helper policy, the current minimum level, the minimum version. They can only move inside the limits. Tightening is immediate. Loosening takes 30 days 🎯 from the witnessed date, can be vetoed with the network's recovery key, and each client asks its user once.
 - **Labels can collide, IDs cannot.** Nobody hands out labels under `.alt`, so the first network you join claims its label on your device, and a second one with the same label needs a nickname. The main network's ID is built in; any other is joined by file or hash, never by label alone.
 - Each network's witnesses sign that network's relay list.
 - The network ID is mixed into each handshake. Traffic for one network cannot be replayed into another.
@@ -609,7 +609,7 @@ There is no "the" Frontier. Anyone can start a network, there can be any number,
 | A label that suddenly means another ID is treated as a collision and needs a nickname | A stolen owner key can't redirect every link to a network |
 | It is not passed on: A knows B and B knows C doesn't mean A knows C | One careless network can't bring in a hostile one |
 | A peer record vouches for an ID and a label, not for names or content | No network can create or change names in another |
-| A relay still signs up for each network itself | Joining networks doesn't volunteer anyone's machine |
+| A relay signs up for each network that lists it. A network that *adopts* a list gets those relays as they are | Recognising a network never volunteers anyone's machine. Adoption can, and donors are told so when they sign up |
 | The user has the last word: add, rename or block any network | A network's politics don't decide what you can reach |
 
 **What we learned from the others**
@@ -654,8 +654,8 @@ On Linux the first two steps run in the kernel through XDP, at the network card'
 
 | Step | When | What |
 |---|---|---|
-| 1. Drop | Every packet | No valid key check, no further work |
-| 2. Limit | Every packet | Rate per proven sender and per service, in fixed memory |
+| 1. Drop | Every packet | No valid key check, no further work. Stops scanners and stray traffic, not someone who has read the relay list |
+| 2. Limit | Every packet | Rate per proven sender and per service, plus **one total budget for replies to unproven addresses**. Such a reply is never larger than the question. Over budget: dropped, unanswered. All in fixed memory |
 | 3. Notice | Within 1 s 🎯 | `frontierd` compares with the usual: new handshakes, failed checks, one service far above its normal |
 | 4. React | At once, by itself | Tighter limits, [proof-of-work](#proof-of-work-one-standard) for newcomers, the attacked service's new traffic dropped first. Running sessions go on |
 | 5. Relax | Minutes | Every block ends by itself; the operator sees what happened and why |
@@ -664,7 +664,7 @@ On Linux the first two steps run in the kernel through XDP, at the network card'
 |---|---|
 | Never block an address that isn't proven | Senders can be faked. Attackers would make us block innocent people |
 | Blocks by IP are short; longer ones go by key or ticket | Behind CGNAT, hundreds of homes share one address |
-| A service can tell its own helper "drop this visitor" | Only the service recognises abuse of the game or shop itself |
+| A service can tell its own helper "drop this circuit" or "refuse this key or ticket". An address only in `shield`, and only briefly. Never another helper's address | Only the service recognises abuse of the game or shop itself. In `fast`, the address in front of its helper belongs to thousands of people |
 | A helper never acts on such a request for another service | Otherwise blocking becomes a weapon |
 
 ### Proof of work: one standard
@@ -680,8 +680,8 @@ Wherever a stranger can ask for something for free, the same puzzle puts a price
 
 | Part of the standard | Choice |
 |---|---|
-| Puzzle | Equi-X, as used by Tor: made for ordinary processors, quick to check |
-| Tied to | Purpose, network ID, who asks, who is asked, and a fresh value that changes every few minutes. Work for one thing can't be used for another, sold on or stored up |
+| Puzzle | Leaning Equi-X, as used by Tor. Open: its code is LGPL-3.0, which doesn't fit a library built into closed apps, and its fast path needs to create code at run time, which iOS and our own sandbox forbid. See [open questions](#-open-questions) |
+| Tied to | Purpose, who is asked, and a fresh value: minutes for connections and tickets, a day for names and helper sign-up, so a Raspberry Pi can finish. Also the network ID when a service, registry or witness asks, never a helper, which must not learn it. Also the asker's proven address or key where there is one. Work for one thing can't be used for another or stored up. Through `fast` and `private` someone else can solve it: there it prices a request and identifies no one |
 | Effort | A bid: more work goes ahead in the queue. The price follows the load by itself |
 | Used once | A small sliding memory of recent solutions |
 | Order | After the address is proven, before any expensive step |
@@ -1007,7 +1007,7 @@ A phase ends when its check passes, not on a date.
 |---|---|---|
 | **0. Paper** | Spec, threat model, simulator, QUIC spike, name and label check | Two people can implement the handshake from `spec/` alone and interoperate; an external cryptographer has reviewed the cell format and cipher IDs |
 | **1. Link** | Suite 1 (hybrid, post-quantum), `direct` mode, NAT traversal, `libfrontier` on an I/O-free core | Two home machines connect; the core also builds for iOS, Android, WebAssembly and one microcontroller; every parser fuzzed for 72 h without a crash |
-| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `shield` mode, helper policies open, invite, approval and closed, network minimum level (1–2), attack detection, standard proof-of-work, helper tests and reports, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
+| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `shield` mode, helper policies open, invite, approval and closed, network minimum level (1–2), attack detection in normal code (XDP in phase 6), standard proof-of-work, helper tests and reports, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
 | **3. Names** | Transparency log, recovery keys, `frontier name buy`, peer records between networks, fee policy for helpers, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
 | **4. Reach** | **Share links through public gateways**, browser extension with the badge, first tricks (`webrtc`, `cdn`, reshaping), bridges, invitations, device apps with split tunneling, embeddable SDKs | Connects from networks that block UDP and unknown protocols. A leak test finds zero packets outside the tunnel for a locked app |
 | **5. Private** | Six-hop mode, network minimum level 3, guards, vanguards, padding | External crypto review published, findings fixed |
@@ -1049,3 +1049,4 @@ Each gets a decision record in `docs/decisions/` before the phase that needs it.
 | 10 | How do networks recognise each other, and who looks after the protocol later? | Signed one-way peer records, not passed on; a foundation once there are independent networks | Phase 3; the genesis file must leave room for it in phase 0 |
 | 11 | How many independent operators does level 3 need before the client stops warning? | Derive it in `sim/` from the share of captured circuits; don't guess a number | Phase 5 |
 | 12 | How fast should a helper's trust rise and fall, and what share may one operator carry? | Simulate all the cheater's moves; pick values where cheating loses | Phase 2 |
+| 13 | Which puzzle for proof-of-work? | Equi-X written from its specification, or a licence grant from its author, or another puzzle. Must run without run-time code and be measured on a cheap phone | Choice in phase 0, ships in phase 2 |
