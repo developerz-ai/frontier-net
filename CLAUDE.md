@@ -80,6 +80,7 @@ Programs: `frontierd` daemon · `frontier` CLI · `libfrontier` C ABI · `fronti
 |---|---|
 | The design | [docs/idea.md](docs/idea.md) |
 | Evidence, sources, other networks | [docs/prior-art.md](docs/prior-art.md) |
+| Current work: phase 0 | [plan](docs/plans/2026/12/17/101-phase-0-paper/overview.md), tracked in its `status.yml` |
 | Decisions and why | `docs/decisions/` (created with the first record) |
 | C++ rules | [.claude/rules/cpp.md](.claude/rules/cpp.md), loads with C++ files |
 | House standards | [gold-standards-in-ai](https://github.com/developerz-ai/gold-standards-in-ai) |

@@ -79,7 +79,7 @@ The [blueprint](docs/idea.md) lists every limit next to every promise.
 
 | Phase | Result |
 |---|---|
-| **0. Paper** ← now | Spec, threat model, simulator |
+| **0. Paper** ← now ([plan](docs/plans/2026/12/17/101-phase-0-paper/overview.md)) | Spec, threat model, simulator |
 | 1. Link | Encrypted connections between two home machines |
 | 2. Serve | Hidden services through helpers, Docker image |
 | 3. Names | Lifetime names, payment methods plug in |
