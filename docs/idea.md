@@ -277,7 +277,17 @@ The client picks the name per bridge from a tested list, never one name for all:
 
 🎯 For a network that ships these modules: first connection in under 30 s with an invitation, and a working path again within 24 h of a new block. **We do not claim it is unblockable.**
 
-**Getting the first peer** is the easiest thing to block, so there are many ways: seed list, DNS-over-HTTPS, invitation link or QR code, nearby devices over LAN or Bluetooth, a file on a USB stick. Local discovery is off on untrusted networks, because announcing Frontier on café Wi-Fi is itself a leak.
+**One helper is enough to join a network.** Any helper can hand a newcomer the genesis file, the signed relay list and the latest name-log head. From then on the client knows the whole network and no longer needs that first helper.
+
+| You have | What happens |
+|---|---|
+| An invitation: helper address + helper key + network ID | Safe even if that helper is hostile. The genesis file must match the ID, and the lists must carry the witnesses' signatures |
+| Only a helper's address | It works, but the first contact is on trust: the client shows the network's ID and name and asks you to compare it with the person who sent you |
+| Nothing | The main network's ID and some first helpers are built in |
+
+A hostile first helper can refuse to answer, or hand over a list up to a day old. It cannot invent a network that matches your ID. Clients ask a second helper from the list right away, and keep a set of known helpers for next time. A helper only answers for networks that it has opted into.
+
+**Getting that first helper's address** is the easiest thing to block, so there are many ways: seed list, DNS-over-HTTPS, invitation link or QR code, nearby devices over LAN or Bluetooth, a file on a USB stick. Local discovery is off on untrusted networks, because announcing Frontier on café Wi-Fi is itself a leak.
 
 ## 🛰 Helper nodes
 
@@ -452,7 +462,7 @@ What follows:
 
 Specs are estimates until we benchmark.
 
-## 🕵️ Threat model
+## 🎯 Threat model
 
 | Adversary | `direct` | `fast` | `private` |
 |---|---|---|---|
@@ -493,7 +503,7 @@ sudo apt install frontier     # after adding our signed repository
 frontier up                   # joins the main network; starts again at boot
 ```
 
-**2. Pick another network, if you want one.** A link or QR code carries the genesis hash, so a fake network cannot pose as the real one.
+**2. Pick another network, if you want one.** A link or QR code carries one helper's address and the network ID. That is all it takes: any helper can bring you in, and the ID stops a fake network from posing as the real one.
 
 ```bash
 frontier join frontier://pirates/...   # shows name, price and rules, then asks
