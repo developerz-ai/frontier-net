@@ -388,6 +388,34 @@ A helper moves encrypted cells between Frontier nodes. Nothing else.
 | New relays earn roles with age; guard is the last one | An attack becomes slow and expensive |
 | Statistical checks for relays that appear and change together | Finds families that don't declare themselves |
 
+**Who may become a helper?** Each network decides and writes its policy in the genesis file. Policies can be combined, for example "invite, or pay".
+
+| Policy | How a helper gets in | Fits | Weak spot |
+|---|---|---|---|
+| **Open** (main network) | Signs up with its key, free | Public networks | Anyone includes attackers, so trust is earned slowly |
+| **Invite** | A current helper or the owner signs an invitation, limited in number and time | Communities | One careless member lets in a group |
+| **Approval** | Applies, and the owner says yes or no | Clubs, companies | Slow, and the owner knows every operator |
+| **Fee** | Pays once, through the same payment adapters as names | Commercial networks, spam control | Keeps out pranksters, not a rich attacker. It also keeps out volunteers |
+| **Closed** | Only keys the owner has listed | Family, company | Few helpers, all known to one person |
+
+| Rule for every policy | Why |
+|---|---|
+| Getting in is only the start. New helpers are still measured, earn roles with age, and are kept apart by operator and provider | Paying or knowing someone proves nothing about intent |
+| A fee buys entry, never a better position | Otherwise an attacker buys the first hop |
+| Helpers invited by the same member count as related, and never share a circuit | An invitation chain can be one person |
+| A member whose guests misbehave loses the right to invite | Makes people careful |
+| Unlike names, helpers **can** be removed, by the witness quorum and with a public reason | A bad helper is a danger to others |
+| The policy decides who is *listed* in this network. A helper may serve several networks with different policies | Same opt-in signature as always |
+| A change of policy is announced 30 days ahead 🎯 and doesn't throw out existing helpers | No surprise for people who lend machines |
+
+```bash
+frontier relay --join frontier                      # open
+frontier relay --join pirates --invite <code>       # by invitation
+frontier network policy --relays invite,fee         # for the owner of a network
+```
+
+**A closed or small network hides less.** If one person approved every helper, that person may be able to see both ends. The client shows this, and level 3 warns when a network has too few independent operators.
+
 **Incentives.** v1 pays nobody. Paying per byte invites fake traffic, and a token attracts the wrong crowd. What we use: hosting in `direct` or `fast` runs an *unlisted* helper by default, with a small cap (never in `private`, where going on- and offline together would expose the host); large services bring their own ingress capacity; a network owner may fund servers from name sales.
 
 ## 🗂 Finding relays and services
@@ -481,7 +509,7 @@ stateDiagram-v2
 | Each network owns | Everyone shares |
 |---|---|
 | Its name registry, price and payment method | The wire protocol and the code |
-| Its admission rules, minimum crypto suite, witnesses | The relay pool, for relays that opt in |
+| Its [rules for helpers](#-helper-nodes), minimum crypto suite, witnesses | The relay pool, for relays that opt in |
 | Its name: `alice.pirates.alt` | SDKs, tools, transports |
 
 - A network is one signed **genesis file**: ID, registry key, witnesses, suites, rules. Its hash *is* the network ID.
@@ -863,8 +891,8 @@ A phase ends when its check passes, not on a date.
 |---|---|---|
 | **0. Paper** | Spec, threat model, simulator, QUIC spike, name and label check | Two people can implement the handshake from `spec/` alone and interoperate; an external cryptographer has reviewed the cell format and cipher IDs |
 | **1. Link** | Suite 1 (hybrid, post-quantum), `direct` mode, NAT traversal, `libfrontier` on an I/O-free core | Two home machines connect; the core also builds for iOS, Android, WebAssembly and one microcontroller; every parser fuzzed for 72 h without a crash |
-| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
-| **3. Names** | Transparency log, recovery keys, `frontier name buy`, peer records between networks, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
+| **2. Serve** | Link styles `plain` and `https`, the module slot, helpers, `fast` mode, witnesses and the relay list, helper policies open, invite, approval and closed, `frontier serve`, apt repository, Docker, local browser gateway, **home box with WireGuard QR code** | Download to reachable service in under 60 s, behind NAT; a phone with only the WireGuard app opens a `.alt` name |
+| **3. Names** | Transparency log, recovery keys, `frontier name buy`, peer records between networks, fee policy for helpers, payment adapters: free, invite, Monero | Someone buys a name and hosts under it on a fresh Ubuntu without help; the registry server is wiped, every name still resolves, and one owner replaces a key |
 | **4. Reach** | **Share links through public gateways**, browser extension with the badge, first tricks (`webrtc`, `cdn`, reshaping), bridges, invitations, device apps with split tunneling, embeddable SDKs | Connects from networks that block UDP and unknown protocols. A leak test finds zero packets outside the tunnel for a locked app |
 | **5. Private** | Six-hop mode, guards, vanguards, padding | External crypto review published, findings fixed |
 | **6. Scale** | XDP, caches, shuffle sharding, multipath | Simulated 100,000 relays; one relay sustains 10 Gb/s |
@@ -903,3 +931,4 @@ Each gets a decision record in `docs/decisions/` before the phase that needs it.
 | 8 | Padding: how much is worth it, in `fast` too? | Measure in `sim/` against published attacks | Phase 2 for `fast`, 5 for `private` |
 | 9 | Let people send normal web traffic through **their own** server, as a personal VPN? | Separate program, own devices only, never part of `frontierd`. It must not blur the no-exit promise | Phase 4 |
 | 10 | How do networks recognise each other, and who looks after the protocol later? | Signed one-way peer records, not passed on; a foundation once there are independent networks | Phase 3; the genesis file must leave room for it in phase 0 |
+| 11 | How many independent operators does level 3 need before the client stops warning? | Derive it in `sim/` from the share of captured circuits; don't guess a number | Phase 5 |

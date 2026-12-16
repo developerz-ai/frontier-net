@@ -30,6 +30,7 @@ Defaults follow **fast → reliable → secure → private**. The order picks de
 | Payments stay in registry adapters | a relay or client links payment code |
 | Log a name after payment *settles*, not after N confirmations | a reversed payment leaves a permanent name |
 | The core does no I/O: no sockets, threads or clock. Platforms are adapters | `core/` includes an OS header |
+| Each network sets who may be a helper: open, invite, approval, fee, closed | a fee or an invitation buys a better position in circuits |
 | The embedded SDK never relays for others | relay code is in the SDK build |
 | Every promise sits next to its limit | a doc says "anonymous", "unblockable" or "DDoS-proof" |
 
