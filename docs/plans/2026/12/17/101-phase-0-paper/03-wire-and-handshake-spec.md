@@ -16,7 +16,7 @@
 3. State rules: loss, reordering, duplicates, replay, restart, clock error. → verify: a table covers every state × every event.
 4. Who learns what. → verify: the `threat-check` skill returns `holds`.
 5. Vectors: 3 valid handshakes, 1 retry, 10 broken ones (cut short, changed suite list, wrong key, replay, oversized). → verify: the generator gives identical files twice from one seed.
-6. `decision-reviewer` attacks the whole draft. → verify: `accept`, record `003-suite-1-handshake.md`.
+6. `decision-reviewer` attacks the whole draft. → verify: `accept`, record `004-suite-1-handshake.md`.
 
 ## Limits to prove in the text
 | Limit | Check |

@@ -9,7 +9,7 @@ Two separate questions. The product name can change after launch at some cost. T
 2. Check the name in GitHub, apt, npm, PyPI, crates.io, Docker Hub, Homebrew and app stores. → verify: a table with free or taken.
 3. Check ICANN's 2026 list for `.frontier`. → verify: link and result in [prior-art.md](../../../../../prior-art.md).
 4. Bring 3 candidates for the label, 3–8 letters, no meaning that ages. → verify: none collides with steps 1–3.
-5. Owner asks a trademark lawyer and chooses. → verify: `docs/decisions/001-name-and-label.md` is accepted.
+5. Owner asks a trademark lawyer and chooses. → verify: `docs/decisions/002-name-and-label.md` is accepted.
 
 ## Done when
 - The record names the product, the label and the programs (`frontierd`, `frontier0`, `libfrontier`), or their replacements.
