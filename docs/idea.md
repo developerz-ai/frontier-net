@@ -92,6 +92,17 @@ Example: games on 1, browser on 2, one sensitive app on 3. How the connection *l
 | Forum, clinic, support group | 2: visitors must hide their IP, so the host never holds a list of them |
 | Newsroom drop box | 3 |
 
+**A network can set a minimum too,** in its genesis file. The strictest of the three wins: network, service, visitor.
+
+| Network | Minimum | Effect |
+|---|---|---|
+| Main network, games, shops | 1 | Everyone chooses for themselves |
+| Community in a censored country | 2 | `--public` doesn't exist there; nobody can expose themselves by mistake |
+| Network for journalists and sources | 3 | Everything takes six hops. Needs about three times the helper capacity of level 2 |
+
+- Raising the minimum is immediate for new connections. Lowering it is announced 30 days ahead 🎯, and each client asks its user before accepting.
+- Visitors coming from another network follow the minimum of the network they visit.
+
 If your level is lower, the client raises it for that service and says so. If it can't reach the required level, it doesn't connect.
 
 **You see it beside the address,** in the browser's own bar, near where `https` and the padlock used to be:
@@ -388,7 +399,7 @@ A helper moves encrypted cells between Frontier nodes. Nothing else.
 | New relays earn roles with age; guard is the last one | An attack becomes slow and expensive |
 | Statistical checks for relays that appear and change together | Finds families that don't declare themselves |
 
-**Who may become a helper?** Each network decides and writes its policy in the genesis file. Policies can be combined, for example "invite, or pay".
+**Who may become a helper?** Helpers are the backbone: without them there is no hidden service, no way around a bad NAT and no level 2 or 3. So who gets in matters. Each network decides and writes its policy in the genesis file. Policies can be combined, for example "invite, or pay".
 
 | Policy | How a helper gets in | Fits | Weak spot |
 |---|---|---|---|
@@ -508,7 +519,7 @@ stateDiagram-v2
 
 | Each network owns | Everyone shares |
 |---|---|
-| Its name registry, price and payment method | The wire protocol and the code |
+| Its [minimum level](#who-picks-the-mode-public-by-choice-hidden-by-choice), name registry, price and payment method | The wire protocol and the code |
 | Its [rules for helpers](#-helper-nodes), minimum crypto suite, witnesses | The relay pool, for relays that opt in |
 | Its name: `alice.pirates.alt` | SDKs, tools, transports |
 
